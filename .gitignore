@@ -41,3 +41,6 @@ source/its/
 
 # The regulation's wording, copied into the published tree by the workflow.
 web/public/data/*.csv
+
+# Fetched by source/fetch_gl_labels.py; the labels it yields are committed, the PDF is not.
+source/gl-2018-05-sv.pdf
