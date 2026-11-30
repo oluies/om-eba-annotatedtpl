@@ -6,11 +6,12 @@ variant unknown a description must state neither a datapoint id nor a unit, beca
 picking one of six would be inventing five sixths of an answer.
 """
 
+import csv
 from pathlib import Path
 
 import pytest
 
-from conftest import needs_store
+from conftest import REPO, needs_store
 from describe_table import (
     Datapoint,
     DoraDatapoint,
@@ -29,7 +30,7 @@ def datapoint(**over):
         {
             "column_name": "Y0101_r0010_c0010",
             "table_name": "Y_01_01",
-            "datapoint_id": "3264309",
+            "datapoint_id": "437810",
             "template": "Y_01.01",
             "template_name": "Credit transfers transactions",
             "variant": "0010",
@@ -49,6 +50,22 @@ def datapoint(**over):
     )
 
 
+def test_the_fixture_cites_a_datapoint_that_exists():
+    """The fixture used to say 3264309, the VariableVID of 437810, left behind by the same
+    migration that #22 found in the worked example. Nothing failed: it is test data, so a
+    wrong id there just quietly describes a cell that does not exist, and the assertions
+    about the description still passed. Read from the committed CSV, so it holds without
+    the DPM download."""
+    fixture = datapoint()
+    with (REPO / "05-datapoints.csv").open(encoding="utf-8", newline="") as handle:
+        real = {(row["column_name"], row["variant"]): row["datapoint_id"] for row in csv.DictReader(handle)}
+    key = (fixture.column_name, fixture.variant)
+    assert key in real, f"{key} is not a cell of this framework"
+    assert fixture.datapoint_id == real[key], (
+        f"the fixture cites {fixture.datapoint_id} for {key}, which carries {real[key]}"
+    )
+
+
 def test_a_description_does_not_open_by_repeating_the_display_name():
     text = datapoint().description()
     assert not text.startswith("Credit transfers - Payment transactions")
@@ -63,7 +80,7 @@ def test_the_labels_can_be_put_back_for_a_catalogue_without_display_names():
 
 def test_a_resolved_description_carries_the_datapoint_id_and_the_unit():
     text = datapoint().description()
-    assert "Datapoint 3264309" in text
+    assert "Datapoint 437810" in text
     assert "Unit: monetary amount, positive." in text
 
 
@@ -74,7 +91,7 @@ def test_a_count_is_called_a_count():
 def test_without_a_variant_neither_the_id_nor_the_unit_is_stated():
     """The table holds all six as rows, so stating either would pick one of them."""
     text = datapoint().description_without_variant("Open_Axis_1")
-    assert "3264309" not in text
+    assert "437810" not in text
     assert "Unit:" not in text
     assert "`Open_Axis_1` on each row" in text
 
