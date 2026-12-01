@@ -66,6 +66,44 @@ con.execute(
         FROM   read_csv('{REPO / "09-validation-rules.csv"}', header=true, all_varchar=true)"""
 )
 
+# One row per (datapoint, axis, member), which is the shape the packed strings prevent.
+#
+# `row_dimensions` holds `A=x; B=y` and answering "which datapoints are fixed on both A=x
+# and B=y" against it means a LIKE per constraint, over a string whose order is incidental.
+# Normalised, the same question is a join and a count:
+#
+#     WITH want(axis, member) AS (VALUES ('Form of payment', 'Credit transfers'),
+#                                        ('Type of payment transaction', 'Fraudulent payment transaction'))
+#     SELECT datapoint_id FROM datapoint_dimension JOIN want USING (axis, member)
+#     GROUP BY datapoint_id HAVING count(*) = (SELECT count(*) FROM want)
+#
+# One row per constraint, and a fourth costs a row rather than a rewrite. Checked against
+# the LIKE form it replaces: both answer the same six datapoints for the PISP query.
+#
+# Two axes are folded back in because the layout carries them as columns of their own
+# rather than as dimension pairs. Geography is a real DPM dimension - PTG, the one the
+# sheet fixes - so it goes in under the name the glossary gives it. The metric is not a
+# dimension at all, so it goes in as `Metric`: a datapoint carries exactly one, and a
+# search that cannot constrain it is only half a search. aliases.py renders that axis as
+# `Value type`; the stored wording stays the source's.
+con.execute(
+    """CREATE TABLE datapoint_dimension AS
+       SELECT datapoint_id,
+              trim(split_part(pair, '=', 1)) AS axis,
+              trim(split_part(pair, '=', 2)) AS member
+       FROM   datapoints,
+              unnest(string_split(coalesce(row_dimensions, '') || ';' || coalesce(column_dimensions, ''), ';'))
+                AS parts(pair)
+       WHERE  pair LIKE '%=%'
+       UNION ALL
+       -- The sheet's own axis. 'not broken down' is the loss templates, which have none,
+       -- and absence is modelled as absence so a NOT EXISTS can ask for them.
+       SELECT datapoint_id, 'Payment transactions geographical breakdown', geography
+       FROM   datapoints WHERE geography <> 'not broken down'
+       UNION ALL
+       SELECT datapoint_id, 'Metric', metric FROM datapoints"""
+)
+
 # Column to glossary term, flattened out of the two dimension strings so the lookup tool
 # does not have to parse them at call time.
 mapping: list[tuple[str, int, str]] = []
@@ -92,6 +130,9 @@ con.execute("CREATE INDEX idx_dp_id ON datapoints(datapoint_id)")
 con.execute("CREATE INDEX idx_ct_column ON column_terms(column_name)")
 con.execute("CREATE INDEX idx_dora ON dora(template, column_code)")
 con.execute("CREATE INDEX idx_rules ON rules(table_name, row_code, column_code)")
+# The join side of a conjunctive search, and the lookup side for one datapoint.
+con.execute("CREATE INDEX idx_dd_pair ON datapoint_dimension(axis, member)")
+con.execute("CREATE INDEX idx_dd_id ON datapoint_dimension(datapoint_id)")
 
 
 def rows_in(name: str) -> int:
@@ -101,7 +142,9 @@ def rows_in(name: str) -> int:
     return row[0] if row else 0
 
 
-counts = {name: rows_in(name) for name in ("datapoints", "terms", "column_terms", "dora", "rules")}
+counts = {
+    name: rows_in(name) for name in ("datapoints", "datapoint_dimension", "terms", "column_terms", "dora", "rules")
+}
 con.execute("CHECKPOINT")  # compress and compact before the handle closes
 con.close()
 size = DB.stat().st_size / 1024
