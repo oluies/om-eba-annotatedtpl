@@ -2926,8 +2926,16 @@ _NOT_IMPORTED = {"README_DPM2.md"}
 # `Postgres 17 + pgvector` should not have to spell the plus out of it.
 _NOT_IMPORTED_FROM = {"source", "obs", "web", "docs"}
 
+# And nothing that was installed or built rather than written here. The guard walks the
+# whole tree, so a dependency that ships its own markdown lands in it: adding rdflib pulled
+# in pyparsing, whose ai/best_practices.md quotes `+` in prose and failed the build. Any
+# dependency carrying a .md file would have done the same.
+_NOT_OURS = {".venv", "node_modules", ".git", "dist", "target", "__pycache__", ".ruff_cache", ".scala-build"}
+
 _GUARDED = [
-    p for p in sorted(OUT.rglob("*.md")) if not (_NOT_IMPORTED_FROM & set(p.parts)) and p.name not in _NOT_IMPORTED
+    p
+    for p in sorted(OUT.rglob("*.md"))
+    if not ((_NOT_IMPORTED_FROM | _NOT_OURS) & set(p.parts)) and p.name not in _NOT_IMPORTED
 ]
 _problems = [
     f"{path.relative_to(OUT)}:{n}: {reason}\n    {line.strip()[:100]}"

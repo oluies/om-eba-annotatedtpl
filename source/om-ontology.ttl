@@ -1,0 +1,386 @@
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+
+<https://data.fi.se/id/eba/pay/4.2/dimension/PTG> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/top/dimensions> ;
+    skos:notation "PTG" ;
+    skos:prefLabel "Payment transactions geographical breakdown"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/dimension/qBAN> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/top/dimensions> ;
+    skos:notation "qBAN" ;
+    skos:prefLabel "Type of user"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/dimension/qBEA> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/top/dimensions> ;
+    skos:notation "qBEA" ;
+    skos:prefLabel "Relationships"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/dimension/qBOM> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/top/dimensions> ;
+    skos:notation "qBOM" ;
+    skos:prefLabel "Type of authentication"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/dimension/qBXW> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/top/dimensions> ;
+    skos:notation "qBXW" ;
+    skos:prefLabel "Type of payment channel"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/dimension/qCYY> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/top/dimensions> ;
+    skos:notation "qCYY" ;
+    skos:prefLabel "Card function in payment"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/dimension/qEEB> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/top/dimensions> ;
+    skos:notation "qEEB" ;
+    skos:prefLabel "Event Type"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/dimension/qKJI> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/top/dimensions> ;
+    skos:notation "qKJI" ;
+    skos:prefLabel "Form of payment"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/dimension/qKJJ> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/top/dimensions> ;
+    skos:notation "qKJJ" ;
+    skos:prefLabel "Payment issued/acquired"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/dimension/qKKL> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/top/dimensions> ;
+    skos:notation "qKKL" ;
+    skos:prefLabel "Payment related parties"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/dimension/qRCA> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/top/dimensions> ;
+    skos:notation "qRCA" ;
+    skos:prefLabel "Reasons for authentication via non-strong customer authentication"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/dimension/qTCO> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/top/dimensions> ;
+    skos:notation "qTCO" ;
+    skos:prefLabel "Type of consent of payment"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/dimension/qTII> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/top/dimensions> ;
+    skos:notation "qTII" ;
+    skos:prefLabel "Type of initiation of payments"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/dimension/qZZV> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/top/dimensions> ;
+    skos:notation "qZZV" ;
+    skos:prefLabel "Type of payment transaction"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/GA-qx2010> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/GA> ;
+    skos:notation "qx2010" ;
+    skos:prefLabel "Domestic"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/GA-qx2011> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/GA> ;
+    skos:notation "qx2011" ;
+    skos:prefLabel "European Economic Area (EEA)"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/GA-qx2012> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/GA> ;
+    skos:notation "qx2012" ;
+    skos:prefLabel "Non-European Economic Area (EEA)"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qET-qx2053> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qET> ;
+    skos:notation "qx2053" ;
+    skos:prefLabel "Issuance of a payment order by the fraudster"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qET-qx2054> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qET> ;
+    skos:notation "qx2054" ;
+    skos:prefLabel "Modification of a payment order by the fraudster"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qET-qx2055> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qET> ;
+    skos:notation "qx2055" ;
+    skos:prefLabel "Manipulation of the payer by the fraudster to issue a payment order"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qET-qx2056> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qET> ;
+    skos:notation "qx2056" ;
+    skos:prefLabel "Counterfeit card"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qET-qx2057> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qET> ;
+    skos:notation "qx2057" ;
+    skos:prefLabel "Other issuance of a payment order by the fraudster"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qET-qx2058> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qET> ;
+    skos:notation "qx2058" ;
+    skos:prefLabel "Lost or stolen card"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qET-qx2059> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qET> ;
+    skos:notation "qx2059" ;
+    skos:prefLabel "Card not received"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qET-qx2060> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qET> ;
+    skos:notation "qx2060" ;
+    skos:prefLabel "Manipulation of the payer to make a cash withdrawal"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qET-qx2061> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qET> ;
+    skos:notation "qx2061" ;
+    skos:prefLabel "Manipulation of the payer to make a card payment"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qET-qx2062> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qET> ;
+    skos:notation "qx2062" ;
+    skos:prefLabel "Card details theft"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qET-qx2063> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qET> ;
+    skos:notation "qx2063" ;
+    skos:prefLabel "Unauthorised payment transactions"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qET-qx2064> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qET> ;
+    skos:notation "qx2064" ;
+    skos:prefLabel "Manipulation of the payer by the fraudster to consent to a direct debit"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qPY-qx2000> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qPY> ;
+    skos:notation "qx2000" ;
+    skos:prefLabel "Payment transactions"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qPY-qx2001> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qPY> ;
+    skos:notation "qx2001" ;
+    skos:prefLabel "Cash withdrawals"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qPY-qx2005> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qPY> ;
+    skos:notation "qx2005" ;
+    skos:prefLabel "Credit transfers"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qPY-qx2007> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qPY> ;
+    skos:notation "qx2007" ;
+    skos:prefLabel "Money remittances"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qPY-qx2008> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qPY> ;
+    skos:notation "qx2008" ;
+    skos:prefLabel "E-money"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qPY-qx2009> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qPY> ;
+    skos:notation "qx2009" ;
+    skos:prefLabel "Card"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qPY-qx2010> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qPY> ;
+    skos:notation "qx2010" ;
+    skos:prefLabel "Acquired"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qPY-qx2011> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qPY> ;
+    skos:notation "qx2011" ;
+    skos:prefLabel "Issued"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qPY-qx2012> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qPY> ;
+    skos:notation "qx2012" ;
+    skos:prefLabel "Direct debits"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qPY-qx2022> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qPY> ;
+    skos:notation "qx2022" ;
+    skos:prefLabel "Fraudulent payment transaction"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qPY-qx2023> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qPY> ;
+    skos:notation "qx2023" ;
+    skos:prefLabel "Payment transactions other than credit transfers"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qPY-qx2024> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qPY> ;
+    skos:notation "qx2024" ;
+    skos:prefLabel "Initiated via non-remote payment channel"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qPY-qx2025> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qPY> ;
+    skos:notation "qx2025" ;
+    skos:prefLabel "Initiated via remote payment channel"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qPY-qx2026> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qPY> ;
+    skos:notation "qx2026" ;
+    skos:prefLabel "Authenticated via strong customer authentication"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qPY-qx2027> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qPY> ;
+    skos:notation "qx2027" ;
+    skos:prefLabel "Authenticated via non-strong customer authentication"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qPY-qx2028> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qPY> ;
+    skos:notation "qx2028" ;
+    skos:prefLabel "Initiated electronically"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qPY-qx2029> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qPY> ;
+    skos:notation "qx2029" ;
+    skos:prefLabel "Initiated non-electronically"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qPY-qx2030> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qPY> ;
+    skos:notation "qx2030" ;
+    skos:prefLabel "Consent given in another form than an electronic mandate"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qPY-qx2031> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qPY> ;
+    skos:notation "qx2031" ;
+    skos:prefLabel "Consent given via an electronic mandate"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qPY-qx2033> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qPY> ;
+    skos:notation "qx2033" ;
+    skos:prefLabel "Low value"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qPY-qx2034> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qPY> ;
+    skos:notation "qx2034" ;
+    skos:prefLabel "Trusted beneficiary"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qPY-qx2035> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qPY> ;
+    skos:notation "qx2035" ;
+    skos:prefLabel "Recurring transaction"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qPY-qx2036> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qPY> ;
+    skos:notation "qx2036" ;
+    skos:prefLabel "Payment to self"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qPY-qx2037> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qPY> ;
+    skos:notation "qx2037" ;
+    skos:prefLabel "Use of secure corporate payment processes or protocols"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qPY-qx2038> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qPY> ;
+    skos:notation "qx2038" ;
+    skos:prefLabel "Transaction risk analysis"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qPY-qx2039> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qPY> ;
+    skos:notation "qx2039" ;
+    skos:prefLabel "Merchant initiated transactions"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qPY-qx2040> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qPY> ;
+    skos:notation "qx2040" ;
+    skos:prefLabel "Other reasons for authentication via non-strong customer authentication"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qPY-qx2041> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qPY> ;
+    skos:notation "qx2041" ;
+    skos:prefLabel "Unattended terminal for transport or parking fares"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qPY-qx2042> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qPY> ;
+    skos:notation "qx2042" ;
+    skos:prefLabel "Contactless low value"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qPY-qx2043> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qPY> ;
+    skos:notation "qx2043" ;
+    skos:prefLabel "Payments with cards with a debit function"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qPY-qx2044> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qPY> ;
+    skos:notation "qx2044" ;
+    skos:prefLabel "Payments with cards with a credit or delayed debit function"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qRP-qx2005> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qRP> ;
+    skos:notation "qx2005" ;
+    skos:prefLabel "Reporting entity"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qRP-qx2028> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qRP> ;
+    skos:notation "qx2028" ;
+    skos:prefLabel "Payment initiation services provider"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qRP-qx2071> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qRP> ;
+    skos:notation "qx2071" ;
+    skos:prefLabel "Others than payment users or service providers"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qRP-qx2072> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qRP> ;
+    skos:notation "qx2072" ;
+    skos:prefLabel "Payment service provider"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qRP-qx2074> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qRP> ;
+    skos:notation "qx2074" ;
+    skos:prefLabel "Account holder"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qRP-qx2075> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qRP> ;
+    skos:notation "qx2075" ;
+    skos:prefLabel "Payee"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qRP-qx2076> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qRP> ;
+    skos:notation "qx2076" ;
+    skos:prefLabel "Payer"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/member/qRP-qx2083> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/domain/qRP> ;
+    skos:notation "qx2083" ;
+    skos:prefLabel "Payment service user"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/metric/qAFY> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/top/metrics> ;
+    skos:notation "qAFY" ;
+    skos:prefLabel "Amount of losses"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/metric/qAJN> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/top/metrics> ;
+    skos:notation "qAJN" ;
+    skos:prefLabel "Amount of payment"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/metric/qGAE> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/top/metrics> ;
+    skos:notation "qGAE" ;
+    skos:prefLabel "Number of transactions"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/domain/GA> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/top/domains> ;
+    skos:notation "GA" ;
+    skos:prefLabel "Geographical breakdown"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/top/metrics> a skos:Concept ;
+    skos:prefLabel "PAY 4.2 metrics"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/top/domains> a skos:Concept ;
+    skos:prefLabel "PAY 4.2 domains"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/domain/qRP> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/top/domains> ;
+    skos:notation "qRP" ;
+    skos:prefLabel "Payment related parties"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/domain/qET> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/top/domains> ;
+    skos:notation "qET" ;
+    skos:prefLabel "Fraud event types"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/top/dimensions> a skos:Concept ;
+    skos:prefLabel "PAY 4.2 dimensions"@en .
+
+<https://data.fi.se/id/eba/pay/4.2/domain/qPY> a skos:Concept ;
+    skos:broader <https://data.fi.se/id/eba/pay/4.2/top/domains> ;
+    skos:notation "qPY" ;
+    skos:prefLabel "Payment transaction characteristics"@en .
+
