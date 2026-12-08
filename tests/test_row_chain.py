@@ -10,7 +10,7 @@ import pytest
 import dpm_lookup
 import row_chain
 from conftest import needs_dpm2
-from row_chain import ChainError, ancestry, breadcrumb
+from row_chain import ChainError, ancestry, breadcrumb, table
 
 # Headers as HEADERS_SQL returns them, trimmed to what the chain reads.
 TREE = [
@@ -119,5 +119,110 @@ def test_the_target_wording_for_y0101_r0190_c0020():
     answer = dpm_lookup.lookup_dpm_cell("Y_01.01", "0190", "0020", sheet="0020")
     assert answer["found"] is True
     assert answer["breadcrumb"] == TARGET
+    # The same path, rendered: the caption first, then the codes as the hierarchy.
+    assert answer["breadcrumb_table"].startswith("Column: Fraudulent payment transactions\n\n| Code | Row |")
+    assert "Of which" not in answer["breadcrumb_table"]
+    assert "Trusted beneficiary (Art.13 RTS)" in answer["breadcrumb_table"].splitlines()[-1]
+    assert "breadcrumb_table is the same path rendered for a reader" in answer["message"]
+    # The guidelines' own Swedish, under the English, for the levels the annex numbers.
+    assert "*Betalningstransaktioner*" in answer["breadcrumb_table"]
+    assert "*Betrodd mottagare (art.13 i RTS)*" in answer["breadcrumb_table"]
+    abstract_row = next(line for line in answer["breadcrumb_table"].splitlines() if "| 0160 |" in line)
+    assert "<br>" not in abstract_row
     assert [s["code"] for s in answer["row_chain"]] == ["0010", "0040", "0050", "0110", "0160", "0190"]
     assert [s["abstract"] for s in answer["row_chain"]] == [False, False, False, False, True, False]
+
+
+def test_the_table_reads_the_codes_top_to_bottom_and_indents_the_label():
+    """The codes in order are the hierarchy; the indent says how deep each one sits."""
+    lines = table(ancestry(TREE, "0190")).splitlines()
+    assert lines[0] == "| Code | Row |"
+    assert [line.split("|")[1].strip() for line in lines[2:]] == ["0010", "0040", "0160", "0190"]
+    assert lines[2].endswith("| Credit transfers |")
+    assert lines[3].endswith("| &nbsp;&nbsp;Initiated electronically |")
+    assert lines[5].endswith("Trusted beneficiary (Art.13 RTS) |")
+    assert lines[5].count("&nbsp;") == 6
+
+
+def test_of_which_comes_off_and_the_rest_of_the_casing_stays():
+    """The indent carries what the prefix said. What follows it is the layout's own text,
+    which is why one row keeps a capital I and the other a lower-case b."""
+    rendered = table(ancestry(TREE, "0190"))
+    assert "Of which" not in rendered
+    assert "Initiated electronically" in rendered
+    assert "broken down by reason" in rendered
+
+
+def test_an_abstract_level_is_marked():
+    """In a line of prose nothing invites you to report a level. In a table every row looks
+    like one you could put a number in, and 0160 is not."""
+    row = next(line for line in table(ancestry(TREE, "0190")).splitlines() if "| 0160 |" in line)
+    assert row.endswith("*(abstract)* |")
+    assert "*(abstract)*" not in next(line for line in table(ancestry(TREE, "0190")).splitlines() if "| 0190 |" in line)
+
+
+def test_the_column_is_a_caption_and_not_a_row():
+    """It is a different axis. A row at the top of the table would read as the top of the
+    hierarchy, which is the one thing this module says the chain is not."""
+    rendered = table(ancestry(TREE, "0190"), "Fraudulent payment transactions")
+    assert rendered.startswith("Column: Fraudulent payment transactions\n\n| Code |")
+    assert "| Fraudulent payment transactions |" not in rendered
+
+
+def test_without_a_column_there_is_no_caption():
+    assert table(ancestry(TREE, "0190")).startswith("| Code |")
+
+
+def test_an_empty_chain_is_an_empty_table():
+    assert table(()) == ""
+
+
+def test_a_pipe_in_a_label_does_not_end_the_cell():
+    """No PAY label carries one, but a renderer that met one would lose the row."""
+    odd = [{"direction": "Y", "code": "0010", "label": "a | b", "parent_code": None, "is_abstract": False}]
+    assert table(ancestry(odd, "0010")).endswith("| 0010 | a \\| b |")
+
+
+SWEDISH = {
+    "0010": "Betalningstransaktioner",
+    "0040": "Som initierats elektroniskt",
+    "0190": "Betrodd mottagare (art.13 i RTS)",
+}
+
+
+def test_the_swedish_goes_under_the_english_at_the_same_indent():
+    """Under, not beside: the row keeps one line per level, so the hierarchy still reads
+    down the Code column."""
+    row = next(line for line in table(ancestry(TREE, "0190"), sv=SWEDISH).splitlines() if "| 0040 |" in line)
+    assert row == ("| 0040 | &nbsp;&nbsp;Initiated electronically<br>&nbsp;&nbsp;*Som initierats elektroniskt* |")
+
+
+def test_a_level_the_annex_does_not_number_renders_the_english_alone():
+    """0160 is abstract, and the annex numbers no heading rows, so there is no published
+    Swedish for it. Absence is reported by absence - never by a placeholder, and never by
+    translating it here."""
+    row = next(line for line in table(ancestry(TREE, "0190"), sv=SWEDISH).splitlines() if "| 0160 |" in line)
+    assert "<br>" not in row
+    assert row.endswith("broken down by reason *(abstract)* |")
+
+
+def test_no_swedish_at_all_is_the_table_as_it_was():
+    assert table(ancestry(TREE, "0190"), sv={}) == table(ancestry(TREE, "0190"))
+
+
+def test_nothing_is_stripped_from_the_swedish():
+    """The annex says `Som initierats elektroniskt`. There is no `Varav` to drop, and
+    supplying one would be writing regulatory text rather than quoting it."""
+    rendered = table(ancestry(TREE, "0190"), sv=SWEDISH)
+    assert "*Som initierats elektroniskt*" in rendered
+    assert "Varav" not in rendered
+
+
+def test_the_breadcrumb_is_left_alone_by_the_table():
+    """The line that matches the framework's wording must keep matching it: the table strips
+    a prefix and indents with an entity, and a search against the EBA's text needs neither."""
+    steps = ancestry(TREE, "0190")
+    assert breadcrumb(steps) == (
+        "Credit transfers, Of which Initiated electronically, "
+        "Of which broken down by reason, Trusted beneficiary (Art.13 RTS)"
+    )
