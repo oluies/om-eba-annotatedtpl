@@ -19,10 +19,22 @@ So: render this, and read the dimensions from `row_dimensions`. Never the other 
 Pure. The input is the headers of one table version as HEADERS_SQL returns them.
 """
 
+import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 ROWS = "Y"  # the model's direction code for rows; X is columns and Z is sheets
+
+# Two non-breaking spaces per level. Every markdown renderer worth naming trims the
+# leading ASCII whitespace in a table cell, so a plain-space indent would collapse and
+# take the hierarchy with it - hence the entity, which GitHub and OpenMetadata's
+# description editor both render as the space it looks like.
+INDENT = "&nbsp;&nbsp;"
+
+# `Of which Initiated electronically` and `Of which broken down by reason` both occur, so
+# the prefix is matched without regard to case and the remainder is left exactly as the
+# layout spells it.
+OF_WHICH = re.compile(r"^of which\s+", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -80,3 +92,58 @@ def breadcrumb(steps: Sequence[Step], column_label: str | None = None) -> str:
         return ""
     labels = [steps[0].label, *([column_label] if column_label else []), *(s.label for s in steps[1:])]
     return ", ".join(labels)
+
+
+def _cell(text: str) -> str:
+    """One label, safe inside a table cell. A pipe would end the cell early."""
+    return text.replace("|", "\\|")
+
+
+def table(steps: Sequence[Step], column_label: str | None = None, sv: Mapping[str, str] | None = None) -> str:
+    """The same path as a markdown table: one row per level, the codes in order.
+
+    What `breadcrumb` says on one line this says in two dimensions. The codes are the
+    hierarchy, read top to bottom, and the label is indented to the depth it sits at. The
+    `Of which` prefix comes off because the indent now carries what it was there to say;
+    what follows it keeps the layout's own casing, so `Initiated electronically` keeps its
+    capital I and `broken down by reason` its lower-case b.
+
+    **Not for searching.** `breadcrumb` is the line that matches the framework's own
+    wording; a stripped prefix and an entity-indented label will not. Render this for a
+    reader, search with the other one.
+
+    An abstract level is marked, which the breadcrumb does not bother to do. In a line of
+    prose nothing invites you to report a level; in a table every row looks like a row you
+    could put a number in, and `broken down by reason` is not one.
+
+    The column is a caption rather than a row. It is a different axis from the rows, and a
+    row at the top of the table would read as the top of the hierarchy - which the module
+    docstring spends a paragraph saying it is not.
+
+    `sv` is the guidelines' own Swedish row labels by row code, as `gl_labels.csv` carries
+    them, and it goes under the English in the same cell at the same indent. A code it does
+    not cover renders the English alone: the Swedish there is the EBA's published wording,
+    and a wrong Swedish label on a regulatory datapoint is worse than none. Expect gaps -
+    the annex does not number the abstract heading rows, so those levels have none, and
+    only template A is read so far.
+
+    Nothing is stripped from the Swedish. The annex phrases a child row as `Som initierats
+    elektroniskt`, with no `Varav` to drop, and supplying one would be writing regulatory
+    text rather than quoting it.
+
+    Pure. An empty chain is an empty string, as with `breadcrumb`.
+    """
+    if not steps:
+        return ""
+    lines = [f"Column: {_cell(column_label)}", ""] if column_label else []
+    lines += ["| Code | Row |", "| --- | --- |"]
+    for depth, step in enumerate(steps):
+        indent = INDENT * depth
+        label = f"{indent}{_cell(OF_WHICH.sub('', step.label))}"
+        if step.abstract:
+            label += " *(abstract)*"
+        swedish = (sv or {}).get(step.code, "").strip()
+        if swedish:
+            label += f"<br>{indent}*{_cell(swedish)}*"
+        lines.append(f"| {step.code} | {label} |")
+    return "\n".join(lines)

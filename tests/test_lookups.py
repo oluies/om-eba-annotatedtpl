@@ -1517,3 +1517,64 @@ def test_a_rule_answer_carries_its_link_and_its_versions():
     assert answer["versions"], "a rule that exists has at least one version"
     assert all(version["url"] for version in answer["versions"])
     assert answer["changes"][0]["kind"] == "introduced"
+
+
+def test_the_rules_bullet_list_names_the_module_versions():
+    """Two bullets can carry the same rule code. The same check differs between versions in
+    expression or in severity, so a bullet that did not say which version would read as a
+    duplicate of the other."""
+    rules = [
+        {"rule_code": "v09198_s", "severity": "warning", "active": True, "modules": ["PSD_FRP 1.0.1"]},
+        {
+            "rule_code": "v09198_s",
+            "severity": "warning",
+            "active": True,
+            "modules": ["PSD_FRP 1.1.0", "PSD_FRP 1.2.0"],
+        },
+    ]
+    assert dpm_lookup.rules_markdown(rules).splitlines() == [
+        "- **v09198_s** - warning, in PSD_FRP 1.0.1",
+        "- **v09198_s** - warning, in PSD_FRP 1.1.0, PSD_FRP 1.2.0",
+    ]
+
+
+def test_a_deactivated_rule_says_so_before_its_severity():
+    """Dropping it would hide that the EBA ever published the check; listing it like the
+    others would tell a reader to satisfy one that no validator runs."""
+    off = [{"rule_code": "v1234_m", "severity": "error", "active": False, "modules": ["PSD_FRP 1.2.0"]}]
+    assert dpm_lookup.rules_markdown(off) == "- **v1234_m** - deactivated by the EBA, error, in PSD_FRP 1.2.0"
+
+
+def test_the_bullet_list_leaves_the_expression_out():
+    """A plus sign renders as a literal `&#43;` in the OpenMetadata viewer, which is why the
+    pack's build guard refuses one. The expression travels in validation_rules instead."""
+    rules = [
+        {
+            "rule_code": "v09129_m",
+            "severity": "warning",
+            "active": True,
+            "modules": ["PSD_FRP 1.2.0"],
+            "expression": "{Y_01.01, r0010, c0010} = {Y_01.01, r0020, c0010} + {Y_01.01, r0030, c0010}",
+        }
+    ]
+    rendered = dpm_lookup.rules_markdown(rules)
+    assert "+" not in rendered
+    assert rendered == "- **v09129_m** - warning, in PSD_FRP 1.2.0"
+
+
+def test_no_rules_is_an_empty_bullet_list():
+    assert dpm_lookup.rules_markdown([]) == ""
+
+
+def test_the_swedish_labels_are_read_by_template_however_the_code_is_spelled():
+    """`Y_01.01` and `Y_0101` are the same template to the rest of the module, so they are
+    here too."""
+    dotted = dpm_lookup.swedish_rows("Y_01.01")
+    assert dotted["0010"] == "Betalningstransaktioner"
+    assert dpm_lookup.swedish_rows("Y_0101") == dotted
+
+
+def test_an_untranslated_template_is_an_empty_mapping_and_not_an_error():
+    """Only template A is read so far. A missing Swedish label costs a reader a line;
+    refusing the cell over it would cost them the answer."""
+    assert dpm_lookup.swedish_rows("Y_08.01") == {}

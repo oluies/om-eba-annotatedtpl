@@ -14,11 +14,13 @@ it is not available rather than failing. Nothing else in the pack depends on it.
     uv run dpm_lookup.py C_01.00 0010 0010 '' 4.4     # the same cell as DPM release 4.4 has it
 """
 
+import csv
 import json
 import os
 import re
 import sys
 import urllib.parse
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +34,7 @@ PACK = Path(__file__).parent
 # that was downloaded somewhere else, and reporting it as never downloaded.
 DIR = Path(os.environ.get("DPM2_DIR") or PACK / "source" / "dpm2")
 DB = Path(os.environ.get("DPM2_DB") or DIR / "dpm2.duckdb")
+GL_LABELS = Path(os.environ.get("GL_LABELS") or PACK / "source" / "gl_labels.csv")
 
 # 143 of the 1052 templates in release 4.2.1 have no headers and no cells recorded. That
 # is a fact about the model, not about the report, and an empty answer would read as the
@@ -686,17 +689,23 @@ def lookup_dpm_cell(
         "dimensions": dimensions,
         "row_chain": [{"code": s.code, "label": s.label, "abstract": s.abstract} for s in steps],
         "breadcrumb": row_chain.breadcrumb(steps, column_label),
+        "breadcrumb_table": row_chain.table(steps, column_label, swedish_rows(version["Code"])),
         "validation_rules": rules,
+        "validation_rules_markdown": rules_markdown(rules),
         "open_sheet_axis": open_sheet,
         "message": " ".join(
             about_the_sheet(version["Code"], open_sheet, sheet)
             + ([f"The row chain is absent: {chain_problem}."] if chain_problem else [])
             + [
                 "An excluded cell is a greyed-out box in the template: in the model but not reportable.",
-                "breadcrumb and row_chain say where the row sits in the layout. They are a label and "
-                "not a derivation of its members: a level can carry two members, one or none, and a "
-                "deeper level can supersede a shallower one on the same axis. Read the members from "
-                "dimensions.",
+                "breadcrumb, breadcrumb_table and row_chain say where the row sits in the layout. "
+                "They are a label and not a derivation of its members: a level can carry two "
+                "members, one or none, and a deeper level can supersede a shallower one on the same "
+                "axis. Read the members from dimensions.",
+                "breadcrumb is the line that matches the framework's own wording, so search with "
+                "that one. breadcrumb_table is the same path rendered for a reader - one row per "
+                "level, the label indented to its depth and the Of which prefix dropped - so put "
+                "that one in a description, and do not search against it.",
                 "A member definition is empty wherever the EBA has not published one, which is most of "
                 "them - say nothing rather than inventing one.",
                 "Two entries under validation_rules with the same rule_code are not a duplicate: the "
@@ -704,6 +713,63 @@ def lookup_dpm_cell(
             ]
         ),
     }
+
+
+def swedish_rows(table_code: str) -> dict[str, str]:
+    """The guidelines' own Swedish row labels for one template, by row code.
+
+    From `source/gl_labels.csv`, which `fetch_gl_labels.py` reads out of annex 2 of
+    EBA/GL/2018/05 - the EBA's published Swedish, not a translation made here. The DPM
+    itself has nothing to offer: its `Translation` and `Language` tables ship with 0 rows
+    in every release.
+
+    Coverage is partial and that is reported by absence, never by a placeholder. Only
+    template A (Y_01.01) is read so far, and within it the abstract heading rows have no
+    label because the annex does not number them. An absent file or an unread template is
+    an empty mapping rather than an error: a missing Swedish label costs a reader a line,
+    and refusing the whole cell over it would cost them the answer.
+
+    The code is matched the way the rest of this module matches table codes, on the
+    alphanumerics alone, so `Y_01.01` and `Y_0101` both find template A.
+    """
+    if not GL_LABELS.exists():
+        return {}
+    wanted = re.sub(r"[^A-Za-z0-9]", "", table_code).upper()
+    with GL_LABELS.open(encoding="utf-8", newline="") as handle:
+        return {
+            row["row"]: row["sv"].strip()
+            for row in csv.DictReader(handle)
+            if re.sub(r"[^A-Za-z0-9]", "", row["template"]).upper() == wanted and row["sv"].strip()
+        }
+
+
+def rules_markdown(rules: Sequence[Mapping[str, Any]]) -> str:
+    """The validation rules as a bullet list: one rule, its severity, where it applies.
+
+    **The expression is deliberately left out.** Most of them contain a plus sign, which
+    the OpenMetadata viewer renders as a literal `&#43;` - the same reason the pack's build
+    guard refuses one anywhere in it. The code is the handle a reader needs: it is what the
+    EBA's own rule lists are indexed by, and `validation_rules` beside this carries the
+    expression in full for anything that wants to read it.
+
+    The module versions are named on every bullet, because two rules can share a code: the
+    same check differs between versions in expression or in severity, and a bullet that did
+    not say which version it was would read as a duplicate of the other.
+
+    A deactivated rule says so first. Dropping it would hide that the EBA ever published
+    the check; listing it like the others would tell a reader to satisfy one that no
+    validator runs.
+
+    Pure. No rules is an empty string.
+    """
+    if not rules:
+        return ""
+    bullets = []
+    for rule in rules:
+        modules = ", ".join(str(module) for module in rule.get("modules") or []) or "no module version"
+        state = "" if rule.get("active", True) else "deactivated by the EBA, "
+        bullets.append(f"- **{rule['rule_code']}** - {state}{rule['severity']}, in {modules}")
+    return "\n".join(bullets)
 
 
 def warehouse_name(table: str, row: str, column: str) -> str:
@@ -1323,7 +1389,6 @@ LOOKUP_DPM_RULE_TOOL_DEFINITION = {
             "straight out of a report may carry the engine's occurrence number - v3775_s_62 is "
             "the 62nd application of v3775_s - which is stripped and reported back as occurrence."
         ),
-        "strict": True,
         "parameters": {
             "type": "object",
             "properties": {
