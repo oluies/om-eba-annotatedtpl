@@ -1,0 +1,189 @@
+"""Every column of one OpenMetadata table, rendered the way its description needs it.
+
+The walk starts at the catalogue, not at the model: `read_table_metadata` says which
+columns the table actually has, and each one is then resolved against the DPM. That order
+is the point. A column the warehouse carries and the model does not is the anomaly worth
+hearing about, and starting from the model would never show it.
+
+A warehouse column is a (row, column) pair - `Y0101_r0130_c0020` - and carries no sheet. A
+`.01` PAY template has six, so one column is six datapoints. Two consequences run through
+this module. The row chain is the same for all six, because a sheet changes the metric and
+the geography and not the hierarchy, so the tables are built once per pair. The validation
+rules are **not** the same for all six, so they are gathered across every sheet and each one
+says which variants it reaches. Presenting one sheet's rules as the column's would be wrong
+for 186 of the 845 PAY rule-column pairs.
+
+Nothing here writes. It renders, and reports what it could not render, so that a run can be
+read before anything reaches OpenMetadata.
+"""
+
+import re
+from collections.abc import Sequence
+from typing import Any
+
+import describe_table
+import dpm_lookup
+import row_chain
+
+# What a level says in the Swedish table when the guidelines' annex does not number it -
+# every abstract heading row, and every template but A so far. The English stands in its
+# place rather than a blank, because a missing row would break the hierarchy the table is
+# there to show, and rather than a translation, because inventing one is the thing this
+# whole path exists to avoid.
+UNTRANSLATED = " *(not published in Swedish)*"
+
+
+def swedish_steps(steps: Sequence[row_chain.Step], sv: dict[str, str]) -> tuple[row_chain.Step, ...]:
+    """The same chain with the published Swedish in place of each label.
+
+    A level the annex does not number keeps its English, marked. Pure.
+    """
+    return tuple(
+        row_chain.Step(
+            code=step.code,
+            label=sv.get(step.code, "").strip() or step.label + UNTRANSLATED,
+            abstract=step.abstract,
+        )
+        for step in steps
+    )
+
+
+def fold_rules(per_sheet: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
+    """One entry per rule, carrying the sheets it reaches.
+
+    Keyed on code, severity, expression and activity rather than code alone: the same code
+    is two different checks between module versions, and folding those together would say a
+    rule is one thing when the model says it is two.
+    """
+    folded: dict[tuple[str, str, str, bool], dict[str, Any]] = {}
+    for sheet, rules in per_sheet.items():
+        for rule in rules:
+            key = (rule["rule_code"], rule["severity"], rule.get("expression") or "", bool(rule.get("active", True)))
+            entry = folded.setdefault(key, {**rule, "sheets": []})
+            entry["sheets"].append(sheet)
+    return [entry | {"sheets": sorted(entry["sheets"])} for entry in folded.values()]
+
+
+def template_code(table_name: str) -> str:
+    """`Y_01_01` as the model spells it, `Y_01.01`. The last underscore becomes a dot.
+
+    Taken from the table's own name rather than from each column's prefix, because the
+    table is one template by construction and a column that disagrees is a thing to report
+    rather than a second opinion to follow.
+    """
+    return re.sub(r"^([A-Za-z]+_[0-9]{2})_([0-9]{2}.*)$", r"\1.\2", table_name)
+
+
+def report(table_fqn: str, dpm_release: str | None = None) -> dict[str, Any]:
+    """Every column of the OpenMetadata table, with its two tables, its checks and failures.
+
+    One entry per datapoint column, in the order the catalogue gives them. `markdown_en`
+    and `markdown_sv` are the row chain as a table; `checks` and `checks_markdown` are the
+    validation rules across every variant, each naming the sheets it reaches. `described`
+    carries what the column says now, so a caller knows what it would be replacing before
+    it replaces anything.
+
+    `errors` is the point of the whole thing. A column that is not a datapoint and not the
+    open axis, one whose prefix belongs to another template, one the model has no cell for,
+    a chain that will not build - each is recorded against its column and the walk goes on,
+    so one bad column costs a line rather than the table. An empty `errors` is the claim
+    that every column below was built from the model.
+
+    Nothing here writes. It renders, so that a run can be read before anything reaches
+    OpenMetadata.
+    """
+    catalogue = describe_table.read_table_metadata(table_fqn)
+    if catalogue.get("error"):
+        return {
+            "table": table_fqn,
+            "columns": [],
+            "context_columns": [],
+            "errors": [{"column": "", "error": catalogue["error"]}],
+            "message": "",
+        }
+
+    name = table_fqn.rsplit(".", 1)[-1]
+    code = template_code(name)
+    layout = dpm_lookup.lookup_dpm_table(code)
+    if not layout.get("found"):
+        return {
+            "table": table_fqn,
+            "columns": [],
+            "context_columns": [],
+            "errors": [{"column": "", "error": f"{code}: {layout['message']}"}],
+            "message": "",
+        }
+
+    sv = dpm_lookup.swedish_rows(layout["table"])
+    sheets = [sheet["code"] for sheet in layout["sheets"]] or [None]
+    labels = {header["code"]: header["label"] for header in layout["columns"]}
+    expected_prefix = name.replace("_", "")
+
+    columns: list[dict[str, Any]] = []
+    context_columns: list[str] = []
+    errors: list[dict[str, str]] = []
+
+    for column in catalogue.get("columns") or []:
+        column_name = column["name"]
+        if describe_table.OPEN_AXIS_COLUMN.match(column_name):
+            context_columns.append(column_name)
+            continue
+        parts = describe_table.split_column_name(column_name)
+        if parts is None:
+            errors.append({"column": column_name, "error": "neither a datapoint column nor the open axis"})
+            continue
+        if parts["prefix"].upper() != expected_prefix.upper():
+            errors.append(
+                {"column": column_name, "error": f"prefix {parts['prefix']} is not this table's {expected_prefix}"}
+            )
+            continue
+
+        per_sheet: dict[str, list[dict[str, Any]]] = {}
+        steps: tuple[row_chain.Step, ...] = ()
+        for sheet in sheets:
+            answer = dpm_lookup.lookup_dpm_cell(
+                layout["table"], parts["row"], parts["col"], sheet=sheet, dpm_release=dpm_release
+            )
+            if not answer.get("found"):
+                continue
+            per_sheet[sheet or ""] = answer.get("validation_rules") or []
+            if not steps:
+                steps = tuple(
+                    row_chain.Step(code=s["code"], label=s["label"], abstract=s["abstract"])
+                    for s in answer["row_chain"]
+                )
+        if not steps:
+            errors.append(
+                {"column": column_name, "error": f"no cell in {layout['table']} for r{parts['row']} c{parts['col']}"}
+            )
+            continue
+
+        checks = fold_rules(per_sheet)
+        label = labels.get(parts["col"])
+        columns.append(
+            {
+                "column": column_name,
+                "row": parts["row"],
+                "column_code": parts["col"],
+                "described": column.get("description", ""),
+                "markdown_en": row_chain.table(steps, label),
+                "markdown_sv": row_chain.table(swedish_steps(steps, sv), label),
+                "checks": checks,
+                "checks_markdown": dpm_lookup.rules_markdown(checks),
+            }
+        )
+
+    return {
+        "table": table_fqn,
+        "dpm_table": layout["table"],
+        "columns": columns,
+        "context_columns": context_columns,
+        "errors": errors,
+        "message": (
+            f"{len(columns)} columns built, {len(context_columns)} context columns skipped, {len(errors)} failed. "
+            "markdown_en and markdown_sv are the same row chain in the two languages; a Swedish level the "
+            "guidelines' annex does not number keeps its English, marked. checks are gathered across every "
+            "variant and each says which sheets it reaches, because a rule need not reach all of them. "
+            "Nothing here has been written to OpenMetadata."
+        ),
+    }

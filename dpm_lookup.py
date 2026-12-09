@@ -760,6 +760,12 @@ def rules_markdown(rules: Sequence[Mapping[str, Any]]) -> str:
     the check; listing it like the others would tell a reader to satisfy one that no
     validator runs.
 
+    A rule that carries `sheets` names them. A warehouse column is six datapoints in a
+    `.01` PAY template and a rule need not reach all six, so a bullet that did not say
+    which variants it covers would claim more than the model does. Rules without the key -
+    anything straight out of `lookup_dpm_cell`, which answers for one sheet - say nothing
+    about variants, because for them there is nothing to say.
+
     Pure. No rules is an empty string.
     """
     if not rules:
@@ -768,7 +774,9 @@ def rules_markdown(rules: Sequence[Mapping[str, Any]]) -> str:
     for rule in rules:
         modules = ", ".join(str(module) for module in rule.get("modules") or []) or "no module version"
         state = "" if rule.get("active", True) else "deactivated by the EBA, "
-        bullets.append(f"- **{rule['rule_code']}** - {state}{rule['severity']}, in {modules}")
+        sheets = ", ".join(str(sheet) for sheet in rule.get("sheets") or [] if sheet)
+        reach = f", variants {sheets}" if sheets else ""
+        bullets.append(f"- **{rule['rule_code']}** - {state}{rule['severity']}, in {modules}{reach}")
     return "\n".join(bullets)
 
 
@@ -1389,6 +1397,7 @@ LOOKUP_DPM_RULE_TOOL_DEFINITION = {
             "straight out of a report may carry the engine's occurrence number - v3775_s_62 is "
             "the 62nd application of v3775_s - which is stripped and reported back as occurrence."
         ),
+        "strict": True,
         "parameters": {
             "type": "object",
             "properties": {
