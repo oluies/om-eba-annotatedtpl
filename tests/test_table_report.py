@@ -1,0 +1,120 @@
+"""Walking a catalogue table against the model, and saying what would not resolve."""
+
+import httpx
+import pytest
+
+import describe_table
+import table_report
+from conftest import needs_dpm2
+from row_chain import Step
+
+TABLE = "SQLSASTest.FIDW_BI.dbo.Y_01_01"
+
+
+def test_the_template_code_comes_from_the_table_name():
+    assert table_report.template_code("Y_01_01") == "Y_01.01"
+    assert table_report.template_code("F_04_04_1") == "F_04.04_1"
+
+
+def test_an_untranslated_level_keeps_its_english_and_is_marked():
+    """A blank would break the hierarchy the table is there to show, and a translation is
+    the thing this whole path exists to avoid."""
+    steps = (Step("0010", "Credit transfers", False), Step("0160", "Of which broken down", True))
+    done = table_report.swedish_steps(steps, {"0010": "Betalningstransaktioner"})
+    assert done[0].label == "Betalningstransaktioner"
+    assert done[1].label == "Of which broken down *(not published in Swedish)*"
+    assert done[1].abstract is True
+
+
+def test_one_code_in_two_module_versions_stays_two_checks():
+    """Folding them together would say a rule is one thing where the model says it is two."""
+    folded = table_report.fold_rules(
+        {
+            "0010": [{"rule_code": "v1_s", "severity": "warning", "expression": "a", "active": True}],
+            "0020": [{"rule_code": "v1_s", "severity": "error", "expression": "a", "active": True}],
+        }
+    )
+    assert len(folded) == 2
+    assert sorted(entry["severity"] for entry in folded) == ["error", "warning"]
+
+
+def test_a_rule_on_both_sheets_names_both():
+    folded = table_report.fold_rules(
+        {
+            "0020": [{"rule_code": "v1_s", "severity": "warning", "expression": "a", "active": True}],
+            "0010": [{"rule_code": "v1_s", "severity": "warning", "expression": "a", "active": True}],
+        }
+    )
+    assert len(folded) == 1
+    assert folded[0]["sheets"] == ["0010", "0020"]
+
+
+@pytest.fixture(autouse=True)
+def _settings(monkeypatch):
+    """read_table_metadata builds Settings() itself, so the env has to satisfy it before
+    the patched client is ever reached."""
+    monkeypatch.setenv("OM_HOST", "http://om.test/api")
+    monkeypatch.setenv("OM_JWT_TOKEN", "test")
+
+
+def fake_catalogue(columns):
+    def fake(request):
+        return httpx.Response(200, json={"name": "Y_01_01", "columns": columns})
+
+    return lambda settings: httpx.Client(base_url="http://om.test/api", transport=httpx.MockTransport(fake))
+
+
+@needs_dpm2
+def test_the_walk_reports_what_it_could_not_resolve(monkeypatch):
+    """The walk starts at the catalogue, so a column the warehouse carries and the model
+    does not is the anomaly worth hearing about."""
+    monkeypatch.setattr(
+        describe_table,
+        "client",
+        fake_catalogue(
+            [
+                {"name": "Y0101_r0130_c0020", "dataType": "DOUBLE"},
+                {"name": "Open_Axis_1", "dataType": "VARCHAR"},
+                {"name": "Submitted_At", "dataType": "TIMESTAMP"},
+                {"name": "Y0202_r0010_c0010", "dataType": "DOUBLE"},
+                {"name": "Y0101_r9999_c0020", "dataType": "DOUBLE"},
+            ]
+        ),
+    )
+    answer = table_report.report(TABLE)
+
+    assert answer["dpm_table"] == "Y_01.01"
+    assert [c["column"] for c in answer["columns"]] == ["Y0101_r0130_c0020"]
+    assert answer["context_columns"] == ["Open_Axis_1"]
+    said = {error["column"]: error["error"] for error in answer["errors"]}
+    assert "neither a datapoint column nor the open axis" in said["Submitted_At"]
+    assert "is not this table's Y0101" in said["Y0202_r0010_c0010"]
+    assert "no cell in Y_01.01 for r9999" in said["Y0101_r9999_c0020"]
+
+
+@needs_dpm2
+def test_the_two_tables_carry_the_two_languages(monkeypatch):
+    monkeypatch.setattr(describe_table, "client", fake_catalogue([{"name": "Y0101_r0130_c0020"}]))
+    built = table_report.report(TABLE)["columns"][0]
+
+    assert "| 0130 |" in built["markdown_en"]
+    assert "Issuance of a payment order by the fraudster" in built["markdown_en"]
+    assert "*Betalningstransaktioner*" not in built["markdown_en"]
+
+    assert "Betalningstransaktioner" in built["markdown_sv"]
+    # 0120 is an abstract heading row, which the annex does not number.
+    assert "*(not published in Swedish)*" in built["markdown_sv"]
+
+
+@needs_dpm2
+def test_a_catalogue_that_will_not_answer_is_one_error_and_no_columns(monkeypatch):
+    def refuse(settings):
+        def fake(request):
+            return httpx.Response(401, json={"code": 401, "message": "no"})
+
+        return httpx.Client(base_url="http://om.test/api", transport=httpx.MockTransport(fake))
+
+    monkeypatch.setattr(describe_table, "client", refuse)
+    answer = table_report.report(TABLE)
+    assert answer["columns"] == []
+    assert len(answer["errors"]) == 1

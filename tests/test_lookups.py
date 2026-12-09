@@ -1578,3 +1578,24 @@ def test_an_untranslated_template_is_an_empty_mapping_and_not_an_error():
     """Only template A is read so far. A missing Swedish label costs a reader a line;
     refusing the cell over it would cost them the answer."""
     assert dpm_lookup.swedish_rows("Y_08.01") == {}
+
+
+def test_a_rule_that_carries_sheets_names_the_variants_it_reaches():
+    """A warehouse column is six datapoints in a `.01` PAY template and a rule need not
+    reach all six, so a bullet that did not say which would claim more than the model."""
+    rules = [
+        {
+            "rule_code": "v09198_s",
+            "severity": "warning",
+            "active": True,
+            "modules": ["PSD_FRP 1.2.0"],
+            "sheets": ["0010", "0020"],
+        }
+    ]
+    assert dpm_lookup.rules_markdown(rules) == ("- **v09198_s** - warning, in PSD_FRP 1.2.0, variants 0010, 0020")
+
+
+def test_a_rule_without_sheets_says_nothing_about_variants():
+    """lookup_dpm_cell answers for one sheet, so for its rules there is nothing to say."""
+    rules = [{"rule_code": "v1_m", "severity": "error", "active": True, "modules": ["PSD_FRP 1.2.0"]}]
+    assert "variants" not in dpm_lookup.rules_markdown(rules)

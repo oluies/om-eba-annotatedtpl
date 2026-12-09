@@ -565,6 +565,35 @@ class CatalogueError(Exception):
     """OpenMetadata would not answer. See StoreError in pay42_lookup for why not SystemExit."""
 
 
+def json_body(response: httpx.Response) -> Any:
+    """The response as JSON, or a CatalogueError that says what arrived instead.
+
+    `response.json()` on a body that is not JSON raises `JSONDecodeError: Expecting value:
+    line 1 column 1 (char 0)`, which names neither the request nor what came back and reads
+    like a broken parser rather than a server that answered with something else. Seen for
+    real, and it cost an afternoon.
+
+    Every status at or above 400 is already reported by the caller, so a body that will not
+    parse means a 2xx or 3xx that is not JSON. In practice that is one of two things: the
+    UI's own index.html, served with 200 because the base URL is missing its `/api` or its
+    BASE_PATH prefix, or an empty redirect body. Naming the status, the content type and the
+    first of the body is what tells those two apart.
+
+    A content encoding that cannot be decoded is deliberately not handled here, because it
+    cannot arrive here: httpx decompresses while reading the response, so a bad encoding
+    raises `httpx.DecodingError` out of the request itself, with a message that already says
+    so. This only ever sees a body that was read successfully and is not JSON.
+    """
+    try:
+        return response.json()
+    except ValueError as exc:
+        content_type = response.headers.get("content-type") or "no content type"
+        raise CatalogueError(
+            f"{response.request.method} {response.request.url} answered {response.status_code} "
+            f"with {content_type} that is not JSON: {response.text[:200]!r}"
+        ) from exc
+
+
 def fetch_table(http: httpx.Client, table_fqn: str) -> dict:
     """The table with every column, paging until the server stops truncating.
 
@@ -578,11 +607,11 @@ def fetch_table(http: httpx.Client, table_fqn: str) -> dict:
         response = http.get(f"/v1/tables/name/{table_fqn}", params={"fields": "columns", "columnOffset": offset})
         if response.status_code >= 400:
             raise CatalogueError(f"Reading {table_fqn} failed: {response.status_code} {response.text[:300]}")
-        body = response.json()
-        merged = merged or body
-        page = body.get("columns") or []
+        payload = json_body(response)
+        merged = merged or payload
+        page = payload.get("columns") or []
         columns.extend(page)
-        if not body.get("columnsTruncated") or not page:
+        if not payload.get("columnsTruncated") or not page:
             return merged | {"columns": columns}
         offset += len(page)
 
@@ -676,6 +705,14 @@ def client(settings: Settings) -> httpx.Client:
         headers={"Authorization": f"Bearer {settings.jwt_token}"},
         verify=settings.ca_bundle or True,
         timeout=120.0,
+        # httpx does not follow redirects unless told to, unlike requests. An ingress that
+        # normalises a path or sends http to https then answers 302 with an empty body -
+        # under 400, so every status check here lets it through, and the empty body fails
+        # to parse as JSON somewhere else entirely. Following it is what each caller meant.
+        # httpx re-sends a PUT as a PUT on 301 and 302, which is the intent for a write,
+        # and every write here is read back afterwards, so a followed redirect that did not
+        # land is still reported as not landed.
+        follow_redirects=True,
     )
 
 
@@ -707,7 +744,7 @@ def fetch_column(http: httpx.Client, fqn: str) -> dict:
     if response.status_code == 404:
         return {}
     response.raise_for_status()
-    return response.json()
+    return json_body(response)
 
 
 def read_table_metadata(table_fqn: str) -> dict[str, Any]:
@@ -909,7 +946,7 @@ def write_table_metadata(
             if response.status_code == 404:
                 return {"table": table_fqn, "written": False, "reason": "no such table"}
             response.raise_for_status()
-            before = response.json()
+            before = json_body(response)
 
             current = (before.get("description") or "").strip()
             current_label = (before.get("displayName") or "").strip()
@@ -979,7 +1016,7 @@ def write_table_metadata(
                 response = http.patch(f"/v1/tables/name/{table_fqn}", content=json.dumps(remaining), headers=headers)
             if response.status_code >= 400:
                 return {"table": table_fqn, "written": False, "reason": f"{response.status_code} {response.text[:200]}"}
-            after = http.get(f"/v1/tables/name/{table_fqn}").json()
+            after = json_body(http.get(f"/v1/tables/name/{table_fqn}"))
     except Exception as exc:  # noqa: BLE001
         return {"table": table_fqn, "written": False, "reason": f"{type(exc).__name__}: {exc}"}
 
@@ -1201,11 +1238,11 @@ def find_article(http: httpx.Client, name: str) -> dict | None:
             # Not the same as "there is no article": say which it was, or a token that may
             # not list pages reads as a pack that was never imported.
             raise CatalogueError(f"listing {PAGES_PATH} failed: {response.status_code} {response.text[:160]}")
-        body = response.json()
-        for page in body.get("data") or []:
+        payload = json_body(response)
+        for page in payload.get("data") or []:
             if page.get("name") == name:
                 return page
-        after = (body.get("paging") or {}).get("after")
+        after = (payload.get("paging") or {}).get("after")
         if not after:
             return None
 
@@ -1524,11 +1561,11 @@ def list_tables(http: httpx.Client, pattern: str) -> list[str]:
         response = http.get("/v1/tables", params=params)
         if response.status_code >= 400:
             raise CatalogueError(f"Listing {schema} failed: {response.status_code} {response.text[:300]}")
-        body = response.json()
+        payload = json_body(response)
         found.extend(
-            table["fullyQualifiedName"] for table in body.get("data") or [] if fnmatch(table.get("name", ""), name)
+            table["fullyQualifiedName"] for table in payload.get("data") or [] if fnmatch(table.get("name", ""), name)
         )
-        after = (body.get("paging") or {}).get("after")
+        after = (payload.get("paging") or {}).get("after")
         if not after:
             return sorted(found)
 
