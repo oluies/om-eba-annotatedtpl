@@ -689,7 +689,9 @@ def lookup_dpm_cell(
         "dimensions": dimensions,
         "row_chain": [{"code": s.code, "label": s.label, "abstract": s.abstract} for s in steps],
         "breadcrumb": row_chain.breadcrumb(steps, column_label),
-        "breadcrumb_table": row_chain.table(steps, column_label, swedish_rows(version["Code"])),
+        "breadcrumb_table": row_chain.table(
+            steps, column_label, swedish_rows(version["Code"]), swedish_notes(version["Code"])
+        ),
         "validation_rules": rules,
         "validation_rules_markdown": rules_markdown(rules),
         "open_sheet_axis": open_sheet,

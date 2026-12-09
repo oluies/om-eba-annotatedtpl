@@ -125,7 +125,9 @@ def test_the_target_wording_for_y0101_r0190_c0020():
     assert "Trusted beneficiary (Art.13 RTS)" in answer["breadcrumb_table"].splitlines()[-1]
     assert "breadcrumb_table is the same path rendered for a reader" in answer["message"]
     # The guidelines' own Swedish, under the English, for the levels the annex numbers.
-    assert "*Betalningstransaktioner*" in answer["breadcrumb_table"]
+    # The note rides with it: the annex names this row more broadly than the DPM does,
+    # and without it the Swedish reads as a plain translation of the English above.
+    assert "*Betalningstransaktioner (annex 2 names this row" in answer["breadcrumb_table"]
     assert "*Betrodd mottagare (art.13 i RTS)*" in answer["breadcrumb_table"]
     abstract_row = next(line for line in answer["breadcrumb_table"].splitlines() if line.startswith("| — |"))
     assert "<br>" not in abstract_row
@@ -275,6 +277,24 @@ def test_a_word_that_merely_starts_with_of_which_is_left_whole():
     first two words of `Of whichever` and leave `ever`."""
     tree = [{"direction": "Y", "code": "0010", "label": "Of whichever", "parent_code": None, "is_abstract": False}]
     assert "Of whichever |" in table(ancestry(tree, "0010"))
+
+
+def test_a_note_rides_with_the_swedish_line_it_qualifies():
+    """Without it a broader label reads as a plain translation of the English above it."""
+    rendered = table(ancestry(TREE, "0190"), sv=SWEDISH, notes={"0010": "the annex is broader"})
+    assert "*Betalningstransaktioner (the annex is broader)*" in rendered
+
+
+def test_a_note_for_a_level_with_no_swedish_is_not_shown():
+    """There is nothing for it to qualify; the English fallback already says why."""
+    rendered = table(ancestry(TREE, "0190"), sv=SWEDISH, notes={"0160": "a note"})
+    assert "a note" not in rendered
+
+
+def test_a_swedish_heading_loses_its_colon_before_the_note():
+    """The note goes after the label, so the colon has to come off first or it strands."""
+    rendered = table(ancestry(TREE, "0190"), sv={"0010": "Betalningstransaktioner:"}, notes={"0010": "broader"})
+    assert "*Betalningstransaktioner (broader)*" in rendered
 
 
 def test_the_breadcrumb_is_left_alone_by_the_table():
