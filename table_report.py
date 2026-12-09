@@ -15,8 +15,16 @@ for 186 of the 845 PAY rule-column pairs.
 
 Nothing here writes. It renders, and reports what it could not render, so that a run can be
 read before anything reaches OpenMetadata.
+
+    uv run table_report.py SQLSASTest.FIDW_BI.dbo.Y_01_01
+    uv run table_report.py SQLSASTest.FIDW_BI.dbo.Y_01_01 --column Y0101_r0130_c0020
+    uv run table_report.py SQLSASTest.FIDW_BI.dbo.Y_01_01 --json
+
+OM_HOST and OM_JWT_TOKEN come from the environment or a .env, as everywhere else here.
 """
 
+import argparse
+import json
 import re
 from collections.abc import Sequence
 from typing import Any
@@ -189,3 +197,68 @@ def report(table_fqn: str, dpm_release: str | None = None) -> dict[str, Any]:
             "Nothing here has been written to OpenMetadata."
         ),
     }
+
+
+def render(answer: dict[str, Any], column: str | None = None) -> str:
+    """The report as a person reads it. Pure, so the shape is testable without a server.
+
+    Without `column`, the summary: what failed first, because that is what a reader is
+    deciding on, then one line per column saying whether it already says something. With
+    one, that column's two tables and its checks in full.
+    """
+    if column:
+        found = next((entry for entry in answer["columns"] if entry["column"] == column), None)
+        if found is None:
+            known = ", ".join(entry["column"] for entry in answer["columns"]) or "none"
+            return f"{column} is not among the columns built. Built: {known}"
+        return "\n\n".join(
+            part
+            for part in (
+                f"## {found['column']}",
+                found["markdown_en"],
+                found["markdown_sv"],
+                ("### Checks\n\n" + found["checks_markdown"]) if found["checks_markdown"] else "",
+                ("### Says now\n\n" + found["described"]) if found.get("described") else "",
+            )
+            if part
+        )
+
+    lines = [answer["message"], ""]
+    if answer["errors"]:
+        lines.append("Errors")
+        lines += [f"  x {error['column'] or answer['table']}: {error['error']}" for error in answer["errors"]]
+        lines.append("")
+    if answer.get("context_columns"):
+        lines += ["Context columns, not datapoints", "  " + ", ".join(answer["context_columns"]), ""]
+    if answer["columns"]:
+        lines.append("Columns")
+        lines += [
+            f"  {entry['column']}  {'described already' if entry.get('described') else 'empty'}"
+            for entry in answer["columns"]
+        ]
+    return "\n".join(lines)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("fqn", help="table FQN, e.g. SQLSASTest.FIDW_BI.dbo.Y_01_01")
+    parser.add_argument("--column", help="print this one column's two tables and its checks, in full")
+    parser.add_argument("--release", help="a DPM release code, if not the default one")
+    parser.add_argument("--json", action="store_true", help="the whole answer as JSON, for anything downstream")
+    args = parser.parse_args()
+
+    answer = report(args.fqn, dpm_release=args.release)
+    if args.json:
+        print(json.dumps(answer, ensure_ascii=False, indent=2, default=str))
+    else:
+        print(render(answer, args.column))
+
+    # A column the warehouse carries and the model cannot explain is the thing this exists
+    # to surface, so it is worth an exit code: a run of this in a pipeline should fail on
+    # one rather than print it and look like success.
+    if answer["errors"]:
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()
