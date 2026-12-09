@@ -105,11 +105,12 @@ def report(table_fqn: str, dpm_release: str | None = None, only: str | None = No
     carries what the column says now, so a caller knows what it would be replacing before
     it replaces anything.
 
-    `errors` is the point of the whole thing. A column that is not a datapoint and not the
-    open axis, one whose prefix belongs to another template, one the model has no cell for,
-    a chain that will not build - each is recorded against its column and the walk goes on,
-    so one bad column costs a line rather than the table. An empty `errors` is the claim
-    that every column below was built from the model.
+    `errors` is the point of the whole thing, and so is what is not in it. A column that
+    looks like a datapoint and is not one - a prefix from another template, no cell in the
+    model, a chain that will not build - is recorded against its column and the walk goes
+    on. A column that does not look like a datapoint at all is the warehouse's own
+    bookkeeping and goes to `context_columns`: expected, not broken. An empty `errors` is
+    the claim that every datapoint column below was built from the model.
 
     `only` resolves one column and leaves the rest alone. A template's columns are resolved
     one at a time against the store, so asking for one and walking all of them costs the
@@ -166,13 +167,15 @@ def report(table_fqn: str, dpm_release: str | None = None, only: str | None = No
 
     for column in wanted:
         column_name = column["name"]
-        if describe_table.OPEN_AXIS_COLUMN.match(column_name):
-            context_columns.append(column_name)
-            continue
         parts = describe_table.split_column_name(column_name)
         if parts is None:
-            LOG.warning("not a datapoint column", extra={"column": column_name})
-            errors.append({"column": column_name, "error": "neither a datapoint column nor the open axis"})
+            # Not a failure. A physical table carries the warehouse's own bookkeeping
+            # beside the datapoints - Period_SK, Company_BK, Receive_Date, the open axis -
+            # and none of it has a cell in the model, by construction. Y_01_02 has three
+            # datapoint columns among twenty-three; calling the other twenty errors says
+            # the table is broken when what it is, is a table.
+            LOG.debug("context column", extra={"column": column_name})
+            context_columns.append(column_name)
             continue
         if parts["prefix"].upper() != expected_prefix.upper():
             LOG.warning(
