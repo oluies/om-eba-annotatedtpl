@@ -21,9 +21,16 @@ import ast
 import pytest
 
 import agent_tools
-from conftest import REPO
+from conftest import REPO, needs_dpm2
 
 SOURCE = REPO / "agent_tools.py"
+
+# The registered set is not fixed: agent_tools offers the DPM lookups and explain_bim_measure
+# only when the store is there, so without it `definitions()` is a shorter list and the
+# seventeen this file reasons about are not all present. The premise needs the store, so the
+# file does - a fresh clone should report what it could check rather than fail on a file the
+# repository never promised.
+pytestmark = needs_dpm2
 
 # The one definition that is deliberately not strict. Written out so a second one cannot
 # arrive unnoticed: every other tool is strict, and that is what lets its arm subscript.
