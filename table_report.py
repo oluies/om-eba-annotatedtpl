@@ -199,6 +199,72 @@ def report(table_fqn: str, dpm_release: str | None = None) -> dict[str, Any]:
     }
 
 
+REPORT_TABLE_COLUMNS_TOOL_NAME = "report_table_columns"
+REPORT_TABLE_COLUMNS_TOOL_DEFINITION = {
+    "type": "function",
+    "function": {
+        "name": REPORT_TABLE_COLUMNS_TOOL_NAME,
+        "description": (
+            "Resolve every column of an OpenMetadata table against the DPM in one call, instead of "
+            "one lookup per column. Without a column name the answer is the summary: what would not "
+            "resolve, which columns are context rather than datapoints, and one entry per column "
+            "saying whether it already has a description. With one, that column's row chain as two "
+            "markdown tables - English and the guidelines' published Swedish - the validation rules "
+            "that reach it, and what it says today. Read the summary first: a column the warehouse "
+            "carries and the model cannot explain is not one to describe from a guess. Reads only."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "table_fqn": {
+                    "type": "string",
+                    "description": "Fully qualified table name, e.g. SQLSASTest.FIDW_BI.dbo.Y_01_01",
+                },
+                "column": {
+                    "type": ["string", "null"],
+                    "description": (
+                        "One column of that table, e.g. Y0101_r0130_c0020. Null for the summary. The "
+                        "whole table's markdown at once is hundreds of lines, so it is asked for a "
+                        "column at a time."
+                    ),
+                },
+            },
+            "required": ["table_fqn", "column"],
+            "additionalProperties": False,
+        },
+        "strict": True,
+    },
+}
+
+
+def report_table_columns(table_fqn: str, column: str | None = None) -> dict[str, Any]:
+    """The tool behind the definition above: the summary, or one column in full.
+
+    The markdown is left out of the summary on purpose. A PAY `.01` table has 66 columns and
+    two tables each, which is hundreds of lines for an answer whose question was "which of
+    these need doing". The column entries carry everything else, so the summary is enough to
+    decide on and `column` is how you get the rest.
+    """
+    answer = report(table_fqn)
+    if column:
+        found = next((entry for entry in answer["columns"] if entry["column"] == column), None)
+        if found is None:
+            return {
+                "table": table_fqn,
+                "column": column,
+                "found": False,
+                "message": f"{column} is not among the columns built. Ask without a column for the list.",
+            }
+        return {"table": table_fqn, "found": True, **found}
+    return {
+        **answer,
+        "columns": [
+            {"column": entry["column"], "described": bool(entry.get("described"))} for entry in answer["columns"]
+        ],
+        "message": answer["message"] + " Ask again with a column name for its tables and checks.",
+    }
+
+
 def render(answer: dict[str, Any], column: str | None = None) -> str:
     """The report as a person reads it. Pure, so the shape is testable without a server.
 

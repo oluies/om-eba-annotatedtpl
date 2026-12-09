@@ -79,6 +79,7 @@ import describe_table
 import dpm_lookup
 import explain_bim
 import pay42_lookup
+import table_report
 
 
 class ToolName(enum.StrEnum):
@@ -101,6 +102,7 @@ class ToolName(enum.StrEnum):
     CHECK_REPORT = check_instance.CHECK_REPORT_TOOL_NAME
     EXPLAIN_REPORT = check_instance.EXPLAIN_REPORT_TOOL_NAME
     EXPLAIN_BIM_MEASURE = explain_bim.EXPLAIN_BIM_MEASURE_TOOL_NAME
+    REPORT_TABLE_COLUMNS = table_report.REPORT_TABLE_COLUMNS_TOOL_NAME
 
 
 TOOLS = (
@@ -117,6 +119,8 @@ TOOLS = (
     # view is offered - the bulk reports are a release-time job for a person, and their
     # answer is hundreds of lines.
     *((explain_bim.EXPLAIN_BIM_MEASURE_TOOL_DEFINITION,) if dpm_lookup.available() else ()),
+    # And again: every column of the table is resolved against the same store.
+    *((table_report.REPORT_TABLE_COLUMNS_TOOL_DEFINITION,) if dpm_lookup.available() else ()),
 )
 
 
@@ -194,6 +198,8 @@ def _run(name: str, args: dict[str, Any]) -> dict[str, Any]:
                 args.get("display_name"),
                 args.get("expect_current"),
             )
+        case ToolName.REPORT_TABLE_COLUMNS:
+            return table_report.report_table_columns(args["table_fqn"], args.get("column"))
         case ToolName.EXPLAIN_BIM_MEASURE:
             return explain_bim.explain_bim_measure(
                 args["bim"], args["measure"], args.get("release"), args.get("frameworks")

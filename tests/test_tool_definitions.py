@@ -4,15 +4,15 @@ A tool lives in three places and agent_tools' own docstring says so: the `ToolNa
 member, the `TOOLS` definition and the `case` arm. test_every_registered_tool_is_dispatchable
 pins the names. These pin the *shape*, which is the half that fails silently.
 
-Sixteen of the seventeen definitions set `strict: true`. OpenAI strict mode requires every
+Seventeen of the eighteen definitions set `strict: true`. OpenAI strict mode requires every
 property a tool offers to be in `required`, so under it a model always sends every
 argument - null where the caller has nothing to say - and a dispatch arm can subscript
-them. The seventeenth, `explain_bim_measure`, offers four properties and requires two, so
+them. The eighteenth, `explain_bim_measure`, offers four properties and requires two, so
 it cannot be strict, and its arm correctly reads the other two with `.get()`.
 
 That pairing is right today and nothing held it. Adding `strict: true` to a definition
 with optional properties makes the server reject it; dropping `strict` from one of the
-sixteen leaves an arm subscripting a key the model may now omit, which is a KeyError on a
+seventeen leaves an arm subscripting a key the model may now omit, which is a KeyError on a
 turn the model cannot recover from. Both are one-line edits that look harmless.
 """
 
