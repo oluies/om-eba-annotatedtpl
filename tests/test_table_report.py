@@ -96,9 +96,10 @@ def test_the_walk_reports_what_it_could_not_resolve(monkeypatch):
 
     assert answer["dpm_table"] == "Y_01.01"
     assert [c["column"] for c in answer["columns"]] == ["Y0101_r0130_c0020"]
-    assert answer["context_columns"] == ["Open_Axis_1"]
+    # The warehouse's own bookkeeping is expected, not broken.
+    assert answer["context_columns"] == ["Open_Axis_1", "Submitted_At"]
     said = {error["column"]: error["error"] for error in answer["errors"]}
-    assert "neither a datapoint column nor the open axis" in said["Submitted_At"]
+    assert "Submitted_At" not in said
     assert "is not this table's Y0101" in said["Y0202_r0010_c0010"]
     assert "no cell in Y_01.01 for r9999" in said["Y0101_r9999_c0020"]
 
@@ -350,3 +351,28 @@ def test_the_command_line_offers_the_write_flags():
     assert "--write" in said
     assert "--commit" in said
     assert isinstance(argparse.ArgumentParser(), argparse.ArgumentParser)
+
+
+@needs_dpm2
+def test_a_table_of_mostly_bookkeeping_is_not_a_table_of_mostly_errors(monkeypatch):
+    """Y_01_02 carries three datapoint columns among twenty-three. Calling the other twenty
+    failures said the table was broken when what it was, was a table - and the commit guard
+    then refused to write any of it."""
+    monkeypatch.setattr(
+        describe_table,
+        "client",
+        fake_catalogue(
+            [
+                {"name": "Y0101_r0130_c0020"},
+                {"name": "Data_Delivery_SK"},
+                {"name": "Period_SK"},
+                {"name": "Company_BK"},
+                {"name": "Receive_Date"},
+                {"name": "ReferenceDate"},
+            ]
+        ),
+    )
+    answer = table_report.report(TABLE)
+    assert answer["errors"] == []
+    assert len(answer["columns"]) == 1
+    assert len(answer["context_columns"]) == 5
