@@ -63,7 +63,9 @@ def swedish_steps(
         label = swedish or row_chain.TRAILING_COLON.sub("", step.label) + UNTRANSLATED
         note = (notes or {}).get(step.code, "").strip()
         if swedish and note:
-            label += f" *({note})*"
+            # The same stranding as below: the note goes after the label, so a Swedish
+            # heading's colon has to come off before it, not after.
+            label = row_chain.TRAILING_COLON.sub("", label) + f" *({note})*"
         carried.append(row_chain.Step(code=step.code, label=label, abstract=step.abstract))
     return tuple(carried)
 
@@ -94,7 +96,7 @@ def template_code(table_name: str) -> str:
     return re.sub(r"^([A-Za-z]+_[0-9]{2})_([0-9]{2}.*)$", r"\1.\2", table_name)
 
 
-def report(table_fqn: str, dpm_release: str | None = None) -> dict[str, Any]:
+def report(table_fqn: str, dpm_release: str | None = None, only: str | None = None) -> dict[str, Any]:
     """Every column of the OpenMetadata table, with its two tables, its checks and failures.
 
     One entry per datapoint column, in the order the catalogue gives them. `markdown_en`
@@ -108,6 +110,10 @@ def report(table_fqn: str, dpm_release: str | None = None) -> dict[str, Any]:
     a chain that will not build - each is recorded against its column and the walk goes on,
     so one bad column costs a line rather than the table. An empty `errors` is the claim
     that every column below was built from the model.
+
+    `only` resolves one column and leaves the rest alone. A template's columns are resolved
+    one at a time against the store, so asking for one and walking all of them costs the
+    whole table to answer a question about a sixtieth of it.
 
     Nothing here writes. It renders, so that a run can be read before anything reaches
     OpenMetadata.
@@ -153,7 +159,12 @@ def report(table_fqn: str, dpm_release: str | None = None) -> dict[str, Any]:
     context_columns: list[str] = []
     errors: list[dict[str, str]] = []
 
-    for column in catalogue.get("columns") or []:
+    wanted = [c for c in catalogue.get("columns") or [] if only is None or c["name"] == only]
+    if only is not None and not wanted:
+        LOG.warning("no such column in the catalogue", extra={"column": only, "table": table_fqn})
+        errors.append({"column": only, "error": "no column of that name in the catalogue"})
+
+    for column in wanted:
         column_name = column["name"]
         if describe_table.OPEN_AXIS_COLUMN.match(column_name):
             context_columns.append(column_name)
@@ -198,7 +209,7 @@ def report(table_fqn: str, dpm_release: str | None = None) -> dict[str, Any]:
             continue
 
         checks = fold_rules(per_sheet)
-        LOG.debug("built", extra={"column": column_name, "levels": len(steps), "checks": len(checks)})
+        LOG.info("built", extra={"column": column_name, "levels": len(steps), "checks": len(checks)})
         label = labels.get(parts["col"])
         columns.append(
             {
@@ -283,7 +294,7 @@ def report_table_columns(table_fqn: str, column: str | None = None) -> dict[str,
     these need doing". The column entries carry everything else, so the summary is enough to
     decide on and `column` is how you get the rest.
     """
-    answer = report(table_fqn)
+    answer = report(table_fqn, only=column)
     if column:
         found = next((entry for entry in answer["columns"] if entry["column"] == column), None)
         if found is None:
@@ -358,7 +369,7 @@ def main() -> None:
     # module is also a tool call inside someone else's.
     logger.setup_console_logging(args.log_level)
 
-    answer = report(args.fqn, dpm_release=args.release)
+    answer = report(args.fqn, dpm_release=args.release, only=args.column)
     if args.json:
         print(json.dumps(answer, ensure_ascii=False, indent=2, default=str))
     else:

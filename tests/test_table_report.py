@@ -235,3 +235,31 @@ def test_the_real_note_reaches_the_rendered_table(monkeypatch):
     built = table_report.report(TABLE)["columns"][0]
     assert "the DPM names the instrument" in built["markdown_sv"]
     assert "the DPM names the instrument" not in built["markdown_en"]
+
+
+@needs_dpm2
+def test_asking_for_one_column_resolves_only_that_one(monkeypatch):
+    """A template's columns are resolved one at a time against the store, so walking all of
+    them to answer about a sixtieth is the whole table's cost for nothing."""
+    monkeypatch.setattr(
+        describe_table,
+        "client",
+        fake_catalogue([{"name": "Y0101_r0130_c0020"}, {"name": "Y0101_r0190_c0020"}]),
+    )
+    answer = table_report.report(TABLE, only="Y0101_r0130_c0020")
+    assert [c["column"] for c in answer["columns"]] == ["Y0101_r0130_c0020"]
+
+
+@needs_dpm2
+def test_asking_for_a_column_the_catalogue_lacks_is_an_error(monkeypatch):
+    monkeypatch.setattr(describe_table, "client", fake_catalogue([{"name": "Y0101_r0130_c0020"}]))
+    answer = table_report.report(TABLE, only="Nope")
+    assert answer["columns"] == []
+    assert answer["errors"][0]["column"] == "Nope"
+
+
+def test_a_swedish_label_with_a_note_loses_its_colon_too():
+    """The note goes after the label, so a Swedish heading's colon strands without this."""
+    steps = (Step("0010", "Credit transfers", False),)
+    done = table_report.swedish_steps(steps, {"0010": "Betalningstransaktioner:"}, {"0010": "broader"})
+    assert done[0].label == "Betalningstransaktioner *(broader)*"

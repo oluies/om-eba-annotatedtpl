@@ -115,7 +115,12 @@ def _cell(text: str) -> str:
     return text.replace("|", "\\|")
 
 
-def table(steps: Sequence[Step], column_label: str | None = None, sv: Mapping[str, str] | None = None) -> str:
+def table(
+    steps: Sequence[Step],
+    column_label: str | None = None,
+    sv: Mapping[str, str] | None = None,
+    notes: Mapping[str, str] | None = None,
+) -> str:
     """The same path as a markdown table: one row per level, the codes in order.
 
     What `breadcrumb` says on one line this says in two dimensions. The codes are the
@@ -149,6 +154,11 @@ def table(steps: Sequence[Step], column_label: str | None = None, sv: Mapping[st
     elektroniskt`, with no `Varav` to drop, and supplying one would be writing regulatory
     text rather than quoting it.
 
+    `notes` says where the annex's Swedish and the DPM's English do not line up, and rides
+    with the Swedish line it qualifies. Without it a broader label reads as a plain
+    translation of the English above it, which is the one thing this path exists to avoid.
+    A note for a level with no Swedish is not shown: there is nothing for it to qualify.
+
     Pure. An empty chain is an empty string, as with `breadcrumb`.
     """
     if not steps:
@@ -160,6 +170,8 @@ def table(steps: Sequence[Step], column_label: str | None = None, sv: Mapping[st
         label = f"{indent}{_cell(TRAILING_COLON.sub('', OF_WHICH.sub('', step.label)))}"
         swedish = (sv or {}).get(step.code, "").strip()
         if swedish:
-            label += f"<br>{indent}*{_cell(TRAILING_COLON.sub('', swedish))}*"
+            note = (notes or {}).get(step.code, "").strip()
+            said = TRAILING_COLON.sub("", swedish) + (f" ({note})" if note else "")
+            label += f"<br>{indent}*{_cell(said)}*"
         lines.append(f"| {ABSTRACT_CODE if step.abstract else step.code} | {label} |")
     return "\n".join(lines)
