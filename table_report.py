@@ -41,7 +41,9 @@ def swedish_steps(steps: Sequence[row_chain.Step], sv: dict[str, str]) -> tuple[
     return tuple(
         row_chain.Step(
             code=step.code,
-            label=sv.get(step.code, "").strip() or step.label + UNTRANSLATED,
+            # The marker goes after the label, which would leave a heading's trailing colon
+            # stranded in the middle of the cell where `table()` can no longer see it.
+            label=sv.get(step.code, "").strip() or row_chain.TRAILING_COLON.sub("", step.label) + UNTRANSLATED,
             abstract=step.abstract,
         )
         for step in steps

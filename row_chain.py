@@ -36,6 +36,18 @@ INDENT = "&nbsp;&nbsp;"
 # layout spells it.
 OF_WHICH = re.compile(r"^of which\s+", re.IGNORECASE)
 
+# A label that ends in a colon is a heading introducing the list of rows beneath it -
+# `Of which fraudulent credit transfers by fraud types:`. In the Excel layout the colon
+# points down at that list. In a table row it points at nothing and reads as a sentence cut
+# short, so it comes off with the prefix. Punctuation only: not a word is changed.
+TRAILING_COLON = re.compile(r"\s*:\s*$")
+
+# What stands in the Code column for a level that is not reportable. Three attributes in
+# the model agree on which those are - IsAbstract is set, there is no ContextID, and no
+# cell carries the row - and none of them is visible in a table that prints the code the
+# same way for every row. A code invites you to address it; an em dash does not.
+ABSTRACT_CODE = "—"
+
 
 @dataclass(frozen=True)
 class Step:
@@ -112,9 +124,11 @@ def table(steps: Sequence[Step], column_label: str | None = None, sv: Mapping[st
     wording; a stripped prefix and an entity-indented label will not. Render this for a
     reader, search with the other one.
 
-    An abstract level is marked, which the breadcrumb does not bother to do. In a line of
-    prose nothing invites you to report a level; in a table every row looks like a row you
-    could put a number in, and `broken down by reason` is not one.
+    An abstract level has an em dash where its code would go, rather than the code and a
+    word of warning after the label. In a line of prose nothing invites you to report a
+    level; in a table every row looks like one you could put a number in, and the Code
+    column is where that invitation is read first, so that is where it is withdrawn. The
+    code itself stays in `row_chain` for anything that needs it.
 
     The column is a caption rather than a row. It is a different axis from the rows, and a
     row at the top of the table would read as the top of the hierarchy - which the module
@@ -139,11 +153,9 @@ def table(steps: Sequence[Step], column_label: str | None = None, sv: Mapping[st
     lines += ["| Code | Row |", "| --- | --- |"]
     for depth, step in enumerate(steps):
         indent = INDENT * depth
-        label = f"{indent}{_cell(OF_WHICH.sub('', step.label))}"
-        if step.abstract:
-            label += " *(abstract)*"
+        label = f"{indent}{_cell(TRAILING_COLON.sub('', OF_WHICH.sub('', step.label)))}"
         swedish = (sv or {}).get(step.code, "").strip()
         if swedish:
-            label += f"<br>{indent}*{_cell(swedish)}*"
-        lines.append(f"| {step.code} | {label} |")
+            label += f"<br>{indent}*{_cell(TRAILING_COLON.sub('', swedish))}*"
+        lines.append(f"| {ABSTRACT_CODE if step.abstract else step.code} | {label} |")
     return "\n".join(lines)

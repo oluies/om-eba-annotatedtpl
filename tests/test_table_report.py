@@ -26,6 +26,15 @@ def test_an_untranslated_level_keeps_its_english_and_is_marked():
     assert done[1].abstract is True
 
 
+def test_the_marker_does_not_strand_a_heading_colon():
+    """The marker goes after the label, so the colon has to come off before it is appended
+    or it ends up mid-cell where the table renderer can no longer see it."""
+    steps = (Step("0120", "Of which fraudulent credit transfers by fraud types:", True),)
+    assert table_report.swedish_steps(steps, {})[0].label == (
+        "Of which fraudulent credit transfers by fraud types *(not published in Swedish)*"
+    )
+
+
 def test_one_code_in_two_module_versions_stays_two_checks():
     """Folding them together would say a rule is one thing where the model says it is two."""
     folded = table_report.fold_rules(
