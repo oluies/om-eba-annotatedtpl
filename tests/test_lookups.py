@@ -1633,3 +1633,35 @@ def test_the_annex_notes_come_back_by_row_code():
     assert "the DPM names the instrument" in notes["0010"]
     assert "0040" not in notes
     assert dpm_lookup.swedish_notes("Y_08.01") == {}
+
+
+@needs_dpm2
+def test_a_borrowed_connection_and_a_memo_give_the_same_answer():
+    """The walk's shortcut must be a shortcut and not a different answer."""
+    plain = dpm_lookup.lookup_dpm_cell("Y_01.01", "0190", "0020", sheet="0020")
+    store = dpm_lookup.open_store()
+    memo: dict = {}
+    try:
+        first = dpm_lookup.lookup_dpm_cell("Y_01.01", "0190", "0020", sheet="0020", con=store, memo=memo)
+        # The second goes through the memo rather than the queries it filled.
+        again = dpm_lookup.lookup_dpm_cell("Y_01.01", "0190", "0020", sheet="0020", con=store, memo=memo)
+    finally:
+        store.close()
+    assert first == plain
+    assert again == plain
+    assert ("Y_01.01", None) in memo
+
+
+@needs_dpm2
+def test_a_memo_is_per_table_and_release():
+    """Two templates in one walk must not read each other's headers."""
+    store = dpm_lookup.open_store()
+    memo: dict = {}
+    try:
+        one = dpm_lookup.lookup_dpm_cell("Y_01.01", "0190", "0020", sheet="0020", con=store, memo=memo)
+        two = dpm_lookup.lookup_dpm_cell("Y_01.02", "0010", "0010", con=store, memo=memo)
+    finally:
+        store.close()
+    assert one["table"] == "Y_01.01"
+    assert two["table"] == "Y_01.02"
+    assert len(memo) == 2

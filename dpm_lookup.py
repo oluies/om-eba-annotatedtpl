@@ -14,13 +14,14 @@ it is not available rather than failing. Nothing else in the pack depends on it.
     uv run dpm_lookup.py C_01.00 0010 0010 '' 4.4     # the same cell as DPM release 4.4 has it
 """
 
+import contextlib
 import csv
 import json
 import os
 import re
 import sys
 import urllib.parse
-from collections.abc import Mapping, Sequence
+from collections.abc import Generator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -83,6 +84,33 @@ def _connect() -> duckdb.DuckDBPyConnection:
     if not available():
         raise DpmError(BUILD_IT)
     return duckdb.connect(str(DB), read_only=True)
+
+
+def open_store() -> duckdb.DuckDBPyConnection:
+    """A connection a caller holds for a walk and closes when it is done.
+
+    Public because the walk in table_report is the one caller with a reason to: it asks
+    the same template a few hundred questions, and `_connect` is private to this module.
+    """
+    return _connect()
+
+
+@contextlib.contextmanager
+def _session(con: duckdb.DuckDBPyConnection | None = None) -> Generator[duckdb.DuckDBPyConnection]:
+    """The caller's connection if it has one, otherwise one of our own, closed after.
+
+    A walk over a whole template asks the same question a few hundred times, and opening
+    the store for each is work nobody asked for. A caller that owns a connection keeps it;
+    one that does not is unaffected.
+    """
+    if con is not None:
+        yield con
+        return
+    own = _connect()
+    try:
+        yield own
+    finally:
+        own.close()
 
 
 def _rows(con: duckdb.DuckDBPyConnection, sql: str, *params: Any) -> list[dict[str, Any]]:
@@ -625,7 +653,14 @@ def about_the_sheet(table: str, open_sheet: bool, asked: str | None) -> list[str
 
 
 def lookup_dpm_cell(
-    table: str, row: str, column: str, sheet: str | None = None, dpm_release: str | None = None
+    table: str,
+    row: str,
+    column: str,
+    sheet: str | None = None,
+    dpm_release: str | None = None,
+    *,
+    con: duckdb.DuckDBPyConnection | None = None,
+    memo: dict[tuple[str, str | None], tuple[dict[str, Any], list[dict[str, Any]]]] | None = None,
 ) -> dict[str, Any]:
     """One cell of any template: its dimension members, data type and validation rules.
 
@@ -636,12 +671,18 @@ def lookup_dpm_cell(
     and the rules scoped to the module versions in force in it. Without it the answer is
     the newest of each, which is the right default and the wrong answer for anyone holding
     a report filed under an older one.
+
+    `con` and `memo` are for a caller walking a whole template. The table's version and its
+    headers are the same for every cell in it and cost about a third of each lookup, so a
+    walk hands in a dict and pays for them once. Neither changes the answer; a caller that
+    passes neither sees what it always saw.
     """
     if not available():
         return {"found": False, "table": table, "message": BUILD_IT}
     try:
-        with _connect() as con:
-            version = _table_version(con, table, dpm_release=dpm_release)
+        with _session(con) as con:
+            remembered = memo.get((table, dpm_release)) if memo is not None else None
+            version = remembered[0] if remembered else _table_version(con, table, dpm_release=dpm_release)
             # An open sheet axis is not a sheet anybody names, and the model writes it two
             # ways: the cell is `s*`, the rule's location has no sheet at all. So one
             # `sheet or ""` cannot serve both queries. C_72.00.w, which is reported per
@@ -660,7 +701,9 @@ def lookup_dpm_cell(
             # The headers of the whole table version, which is what the row's path down to
             # itself is built from - one more query per cell rather than climbing the model
             # one parent at a time.
-            headers = _rows(con, HEADERS_SQL, version["TableVID"])
+            headers = remembered[1] if remembered else _rows(con, HEADERS_SQL, version["TableVID"])
+            if memo is not None and not remembered:
+                memo[(table, dpm_release)] = (version, headers)
             dimensions = _rows(con, CELL_DIMENSIONS_SQL, cell["VariableVID"])
             types = _rows(con, DATATYPE_SQL, cell["VariableVID"])
             rules = fold_rules(

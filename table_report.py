@@ -160,11 +160,17 @@ def report(table_fqn: str, dpm_release: str | None = None, only: str | None = No
     context_columns: list[str] = []
     errors: list[dict[str, str]] = []
 
+    # One connection and one memo for the whole walk. The table's version and its headers
+    # are the same for every cell and cost about a third of each lookup; without this a
+    # template of sixty-six columns asks for them four hundred times.
+    memo: dict[tuple[str, str | None], tuple[dict[str, Any], list[dict[str, Any]]]] = {}
+
     wanted = [c for c in catalogue.get("columns") or [] if only is None or c["name"] == only]
     if only is not None and not wanted:
         LOG.warning("no such column in the catalogue", extra={"column": only, "table": table_fqn})
         errors.append({"column": only, "error": "no column of that name in the catalogue"})
 
+    store = dpm_lookup.open_store()
     for column in wanted:
         column_name = column["name"]
         parts = describe_table.split_column_name(column_name)
@@ -191,7 +197,13 @@ def report(table_fqn: str, dpm_release: str | None = None, only: str | None = No
         steps: tuple[row_chain.Step, ...] = ()
         for sheet in sheets:
             answer = dpm_lookup.lookup_dpm_cell(
-                layout["table"], parts["row"], parts["col"], sheet=sheet, dpm_release=dpm_release
+                layout["table"],
+                parts["row"],
+                parts["col"],
+                sheet=sheet,
+                dpm_release=dpm_release,
+                con=store,
+                memo=memo,
             )
             if not answer.get("found"):
                 continue
@@ -227,6 +239,7 @@ def report(table_fqn: str, dpm_release: str | None = None, only: str | None = No
             }
         )
 
+    store.close()
     LOG.info(
         "done",
         extra={
