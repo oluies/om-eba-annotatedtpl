@@ -314,6 +314,54 @@ def report_table_columns(table_fqn: str, column: str | None = None) -> dict[str,
     }
 
 
+def description_of(entry: dict[str, Any]) -> str:
+    """One column's description, as the report would have it written. Pure.
+
+    The two tables and then the checks, each under a heading, because a reader opening a
+    column wants the hierarchy first and the rules second. Nothing is added that the entry
+    does not carry: a column with no checks gets no empty Checks heading.
+    """
+    parts = ["### Row", entry["markdown_en"], "### Rad", entry["markdown_sv"]]
+    if entry.get("checks_markdown"):
+        parts += ["### Checks", entry["checks_markdown"]]
+    return "\n\n".join(parts)
+
+
+def write(answer: dict[str, Any], commit: bool = False) -> dict[str, Any]:
+    """Write every built column's description, or say what would be written.
+
+    `expect_current` is taken from what the walk already read, so the guard that refuses a
+    column which already says something is satisfied by the thing that read it - no second
+    round trip, and no column replaced without its current text having been seen.
+
+    A dry run is the default. This replaces what a person may have written, and a flag is a
+    cheaper way to find that out than a restore.
+
+    The server answers 200 for a write a bot token was not allowed to make, keeping the old
+    text. write_column_metadata reads back and compares, so a refusal arrives as one here
+    rather than as silence. If every column comes back refused, the token is the reason:
+    OpenMetadata denies a bot token the replacement of a non-empty description.
+    """
+    results: list[dict[str, Any]] = []
+    for entry in answer["columns"]:
+        text = description_of(entry)
+        if not commit:
+            LOG.info("would write", extra={"column": entry["column"], "bytes": len(text)})
+            results.append({"column": entry["column"], "written": False, "reason": "dry run"})
+            continue
+        outcome = describe_table.write_column_metadata(
+            answer["table"], entry["column"], description=text, expect_current=entry.get("described") or None
+        )
+        if outcome.get("written"):
+            LOG.info("written", extra={"column": entry["column"]})
+        else:
+            LOG.warning("refused", extra={"column": entry["column"], "reason": outcome.get("reason")})
+        results.append({"column": entry["column"], **outcome})
+    written = sum(1 for r in results if r.get("written"))
+    LOG.info("writes done", extra={"written": written, "refused": len(results) - written, "committed": commit})
+    return {"table": answer["table"], "written": written, "refused": len(results) - written, "results": results}
+
+
 def render(answer: dict[str, Any], column: str | None = None) -> str:
     """The report as a person reads it. Pure, so the shape is testable without a server.
 
@@ -363,6 +411,10 @@ def main() -> None:
     parser.add_argument("--release", help="a DPM release code, if not the default one")
     parser.add_argument("--json", action="store_true", help="the whole answer as JSON, for anything downstream")
     parser.add_argument("--log-level", default="INFO", help="DEBUG for a line per column, WARNING for failures only")
+    parser.add_argument(
+        "--write", action="store_true", help="write each built column's description back to OpenMetadata"
+    )
+    parser.add_argument("--commit", action="store_true", help="with --write: write for real, not a dry run")
     args = parser.parse_args()
 
     # Here rather than at import: handlers belong to whoever owns the process, and this
@@ -370,6 +422,21 @@ def main() -> None:
     logger.setup_console_logging(args.log_level)
 
     answer = report(args.fqn, dpm_release=args.release, only=args.column)
+
+    if args.write:
+        if answer["errors"] and args.commit:
+            raise SystemExit(
+                f"  {len(answer['errors'])} column(s) would not resolve. Read them first: "
+                "a table half described from the model and half not is worse than one not described."
+            )
+        outcome = write(answer, commit=args.commit)
+        print(json.dumps(outcome, ensure_ascii=False, indent=2, default=str) if args.json else render(answer))
+        # A dry run refuses nothing; it only declines to write. Exiting non-zero on one
+        # would make the safe mode look like the failing one.
+        if args.commit and outcome["refused"]:
+            raise SystemExit(1)
+        return
+
     if args.json:
         print(json.dumps(answer, ensure_ascii=False, indent=2, default=str))
     else:

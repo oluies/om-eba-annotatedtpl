@@ -263,3 +263,90 @@ def test_a_swedish_label_with_a_note_loses_its_colon_too():
     steps = (Step("0010", "Credit transfers", False),)
     done = table_report.swedish_steps(steps, {"0010": "Betalningstransaktioner:"}, {"0010": "broader"})
     assert done[0].label == "Betalningstransaktioner *(broader)*"
+
+
+# --- writing back ---------------------------------------------------------------------
+
+
+ENTRY = {
+    "column": "Y0101_r0130_c0020",
+    "described": "what it says today",
+    "markdown_en": "| Code | Row |",
+    "markdown_sv": "| Code | Rad |",
+    "checks_markdown": "- **v1_s** - warning",
+}
+
+
+def test_the_description_carries_both_tables_then_the_checks():
+    text = table_report.description_of(ENTRY)
+    assert text.index("### Row") < text.index("### Rad") < text.index("### Checks")
+    assert "| Code | Row |" in text and "| Code | Rad |" in text
+
+
+def test_a_column_with_no_checks_gets_no_empty_heading():
+    text = table_report.description_of({**ENTRY, "checks_markdown": ""})
+    assert "### Checks" not in text
+
+
+def test_a_dry_run_writes_nothing():
+    """The default, because this replaces what a person may have written and a flag is a
+    cheaper way to find that out than a restore."""
+    calls = []
+    answer = {"table": TABLE, "columns": [ENTRY]}
+    outcome = table_report.write(answer)
+    assert calls == []
+    assert outcome["written"] == 0
+    assert outcome["results"][0]["reason"] == "dry run"
+
+
+def test_committing_passes_what_the_walk_already_read_as_expect_current(monkeypatch):
+    """The guard that refuses a column which already says something is satisfied by the
+    thing that read it - no second round trip."""
+    seen = {}
+
+    def fake_write(table_fqn, column_name, description=None, display_name=None, expect_current=None, terms=None):
+        seen.update({"fqn": table_fqn, "column": column_name, "expect": expect_current, "text": description})
+        return {"written": True}
+
+    monkeypatch.setattr(describe_table, "write_column_metadata", fake_write)
+    outcome = table_report.write({"table": TABLE, "columns": [ENTRY]}, commit=True)
+    assert seen["expect"] == "what it says today"
+    assert seen["column"] == "Y0101_r0130_c0020"
+    assert outcome["written"] == 1
+
+
+def test_a_refusal_is_counted_and_reported(monkeypatch):
+    """The server answers 200 for a write a bot token was not allowed to make, so a refusal
+    has to arrive as one rather than as silence."""
+    monkeypatch.setattr(
+        describe_table,
+        "write_column_metadata",
+        lambda *a, **k: {"written": False, "reason": "a bot token cannot overwrite a non-empty description"},
+    )
+    outcome = table_report.write({"table": TABLE, "columns": [ENTRY]}, commit=True)
+    assert outcome["written"] == 0
+    assert outcome["refused"] == 1
+    assert "bot token" in outcome["results"][0]["reason"]
+
+
+def test_the_command_line_offers_the_write_flags():
+    """A flag added to the body and not to the parser is an AttributeError on the first
+    real run, and no test of `write` alone would see it."""
+    import argparse
+    import contextlib
+    import io
+
+    help_text = io.StringIO()
+    with contextlib.redirect_stdout(help_text), contextlib.suppress(SystemExit):
+        import sys
+
+        argv = sys.argv
+        sys.argv = ["table_report.py", "--help"]
+        try:
+            table_report.main()
+        finally:
+            sys.argv = argv
+    said = help_text.getvalue()
+    assert "--write" in said
+    assert "--commit" in said
+    assert isinstance(argparse.ArgumentParser(), argparse.ArgumentParser)
