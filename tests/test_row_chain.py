@@ -127,7 +127,7 @@ def test_the_target_wording_for_y0101_r0190_c0020():
     # The guidelines' own Swedish, under the English, for the levels the annex numbers.
     assert "*Betalningstransaktioner*" in answer["breadcrumb_table"]
     assert "*Betrodd mottagare (art.13 i RTS)*" in answer["breadcrumb_table"]
-    abstract_row = next(line for line in answer["breadcrumb_table"].splitlines() if "| 0160 |" in line)
+    abstract_row = next(line for line in answer["breadcrumb_table"].splitlines() if line.startswith("| — |"))
     assert "<br>" not in abstract_row
     assert [s["code"] for s in answer["row_chain"]] == ["0010", "0040", "0050", "0110", "0160", "0190"]
     assert [s["abstract"] for s in answer["row_chain"]] == [False, False, False, False, True, False]
@@ -137,11 +137,12 @@ def test_the_table_reads_the_codes_top_to_bottom_and_indents_the_label():
     """The codes in order are the hierarchy; the indent says how deep each one sits."""
     lines = table(ancestry(TREE, "0190")).splitlines()
     assert lines[0] == "| Code | Row |"
-    assert [line.split("|")[1].strip() for line in lines[2:]] == ["0010", "0040", "0160", "0190"]
+    assert [line.split("|")[1].strip() for line in lines[2:]] == ["0010", "0040", "—", "0190"]
     assert lines[2].endswith("| Credit transfers |")
     assert lines[3].endswith("| &nbsp;&nbsp;Initiated electronically |")
     assert lines[5].endswith("Trusted beneficiary (Art.13 RTS) |")
     assert lines[5].count("&nbsp;") == 6
+    assert lines[4].startswith("| — |")  # 0160, the abstract level
 
 
 def test_of_which_comes_off_and_the_rest_of_the_casing_stays():
@@ -153,12 +154,45 @@ def test_of_which_comes_off_and_the_rest_of_the_casing_stays():
     assert "broken down by reason" in rendered
 
 
-def test_an_abstract_level_is_marked():
+def test_an_abstract_level_has_a_dash_where_its_code_would_go():
     """In a line of prose nothing invites you to report a level. In a table every row looks
-    like one you could put a number in, and 0160 is not."""
-    row = next(line for line in table(ancestry(TREE, "0190")).splitlines() if "| 0160 |" in line)
-    assert row.endswith("*(abstract)* |")
-    assert "*(abstract)*" not in next(line for line in table(ancestry(TREE, "0190")).splitlines() if "| 0190 |" in line)
+    like one you could put a number in, and the Code column is where that invitation is
+    read first - so that is where it is withdrawn."""
+    lines = table(ancestry(TREE, "0190")).splitlines()
+    assert any(line.startswith("| — |") for line in lines)
+    assert not any("| 0160 |" in line for line in lines)
+    assert any(line.startswith("| 0190 |") for line in lines)
+    assert "*(abstract)*" not in "\n".join(lines)
+
+
+def test_the_code_of_an_abstract_level_is_still_in_the_chain():
+    """Only the rendering withholds it. A caller that needs the code still has it."""
+    assert [step.code for step in ancestry(TREE, "0190")] == ["0010", "0040", "0160", "0190"]
+
+
+def test_a_heading_label_loses_its_trailing_colon():
+    """`Of which fraudulent credit transfers by fraud types:` points down at the list of
+    rows beneath it in the Excel layout. In a table row the colon points at nothing and
+    reads as a sentence cut short. Punctuation only - not a word is changed."""
+    tree = [
+        {
+            "direction": "Y",
+            "code": "0110",
+            "label": "Of which authenticated",
+            "parent_code": None,
+            "is_abstract": False,
+        },
+        {
+            "direction": "Y",
+            "code": "0120",
+            "label": "Of which fraudulent credit transfers by fraud types:",
+            "parent_code": "0110",
+            "is_abstract": True,
+        },
+    ]
+    rendered = table(ancestry(tree, "0120"))
+    assert "fraudulent credit transfers by fraud types |" in rendered
+    assert "types:" not in rendered
 
 
 def test_the_column_is_a_caption_and_not_a_row():
@@ -201,9 +235,9 @@ def test_a_level_the_annex_does_not_number_renders_the_english_alone():
     """0160 is abstract, and the annex numbers no heading rows, so there is no published
     Swedish for it. Absence is reported by absence - never by a placeholder, and never by
     translating it here."""
-    row = next(line for line in table(ancestry(TREE, "0190"), sv=SWEDISH).splitlines() if "| 0160 |" in line)
+    row = next(line for line in table(ancestry(TREE, "0190"), sv=SWEDISH).splitlines() if line.startswith("| — |"))
     assert "<br>" not in row
-    assert row.endswith("broken down by reason *(abstract)* |")
+    assert row.endswith("broken down by reason |")
 
 
 def test_no_swedish_at_all_is_the_table_as_it_was():
