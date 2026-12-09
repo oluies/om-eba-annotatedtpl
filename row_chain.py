@@ -120,6 +120,7 @@ def table(
     column_label: str | None = None,
     sv: Mapping[str, str] | None = None,
     notes: Mapping[str, str] | None = None,
+    heading: tuple[str, str] = ("Code", "Row"),
 ) -> str:
     """The same path as a markdown table: one row per level, the codes in order.
 
@@ -159,12 +160,16 @@ def table(
     translation of the English above it, which is the one thing this path exists to avoid.
     A note for a level with no Swedish is not shown: there is nothing for it to qualify.
 
+    `heading` names the two columns. The Swedish table says `Kod` and `Rad` in its own
+    header rather than being introduced by one, which is a line that does not repeat what
+    the table already says.
+
     Pure. An empty chain is an empty string, as with `breadcrumb`.
     """
     if not steps:
         return ""
     lines = [f"Column: {_cell(column_label)}", ""] if column_label else []
-    lines += ["| Code | Row |", "| --- | --- |"]
+    lines += [f"| {heading[0]} | {heading[1]} |", "| --- | --- |"]
     for depth, step in enumerate(steps):
         indent = INDENT * depth
         label = f"{indent}{_cell(TRAILING_COLON.sub('', OF_WHICH.sub('', step.label)))}"

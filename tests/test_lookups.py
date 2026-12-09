@@ -1519,10 +1519,10 @@ def test_a_rule_answer_carries_its_link_and_its_versions():
     assert answer["changes"][0]["kind"] == "introduced"
 
 
-def test_the_rules_bullet_list_names_the_module_versions():
-    """Two bullets can carry the same rule code. The same check differs between versions in
-    expression or in severity, so a bullet that did not say which version would read as a
-    duplicate of the other."""
+def test_two_entries_saying_the_same_thing_are_merged_for_reading():
+    """fold_rules keeps them apart because their expressions differ, and validation_rules
+    still does. But three bullets saying the same sentence three times is not three facts,
+    and the expression that differs is the one thing a description never shows."""
     rules = [
         {"rule_code": "v09198_s", "severity": "warning", "active": True, "modules": ["PSD_FRP 1.0.1"]},
         {
@@ -1533,9 +1533,35 @@ def test_the_rules_bullet_list_names_the_module_versions():
         },
     ]
     assert dpm_lookup.rules_markdown(rules).splitlines() == [
-        "- **v09198_s** - warning, in PSD_FRP 1.0.1",
-        "- **v09198_s** - warning, in PSD_FRP 1.1.0, PSD_FRP 1.2.0",
+        "- **v09198_s** - warning, in PSD_FRP 1.0.1, PSD_FRP 1.1.0, PSD_FRP 1.2.0",
     ]
+
+
+def test_a_severity_that_changes_between_versions_stays_two_bullets():
+    """v09247_s is a warning in PSD_FRP 1.1.0 and an error in 1.2.0. Merging those would
+    tell a reader the check is one thing where the model says it is two."""
+    rules = [
+        {"rule_code": "v09247_s", "severity": "warning", "active": True, "modules": ["PSD_FRP 1.1.0"]},
+        {"rule_code": "v09247_s", "severity": "error", "active": True, "modules": ["PSD_FRP 1.2.0"]},
+    ]
+    assert len(dpm_lookup.rules_markdown(rules).splitlines()) == 2
+
+
+def test_the_rule_sentence_rides_under_its_bullet_with_the_plus_spelled_out():
+    """The viewer renders a literal + as &#43;, which is why the build guard refuses one,
+    and a hierarchy rule's sentence is full of them."""
+    rules = [
+        {
+            "rule_code": "v09195_h",
+            "severity": "warning",
+            "active": True,
+            "modules": ["PSD_FRP 1.2.0"],
+            "description": "[A] must be equal to +[B] +[C]",
+        }
+    ]
+    said = dpm_lookup.rules_markdown(rules)
+    assert "+" not in said
+    assert said.endswith("<br>[A] must be equal to plus [B] plus [C]")
 
 
 def test_a_deactivated_rule_says_so_before_its_severity():

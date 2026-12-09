@@ -221,7 +221,7 @@ def report(table_fqn: str, dpm_release: str | None = None, only: str | None = No
                 "column_code": parts["col"],
                 "described": column.get("description", ""),
                 "markdown_en": row_chain.table(steps, label),
-                "markdown_sv": row_chain.table(swedish_steps(steps, sv, notes), label),
+                "markdown_sv": row_chain.table(swedish_steps(steps, sv, notes), label, heading=("Kod", "Rad")),
                 "checks": checks,
                 "checks_markdown": dpm_lookup.rules_markdown(checks),
             }
@@ -324,7 +324,9 @@ def description_of(entry: dict[str, Any]) -> str:
     column wants the hierarchy first and the rules second. Nothing is added that the entry
     does not carry: a column with no checks gets no empty Checks heading.
     """
-    parts = ["### Row", entry["markdown_en"], "### Rad", entry["markdown_sv"]]
+    # No headings over the two tables: each says which language it is in its own header,
+    # and a line reading "Row" above a column already headed Row says nothing twice.
+    parts = [entry["markdown_en"], entry["markdown_sv"]]
     if entry.get("checks_markdown"):
         parts += ["### Checks", entry["checks_markdown"]]
     return "\n\n".join(parts)
