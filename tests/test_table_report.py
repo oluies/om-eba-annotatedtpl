@@ -142,7 +142,7 @@ SUMMARY: dict[str, Any] = {
             "column": "Y0101_r0130_c0020",
             "described": "",
             "markdown_en": "| Code | Row |",
-            "markdown_sv": "| Code | Rad |",
+            "markdown_sv": "| Kod | Rad |",
             "checks_markdown": "- **v1_s** - warning",
         }
     ],
@@ -170,7 +170,7 @@ def test_the_summary_says_which_columns_already_say_something():
 def test_one_column_prints_both_tables_and_its_checks():
     out = table_report.render(SUMMARY, column="Y0101_r0130_c0020")
     assert "| Code | Row |" in out
-    assert "| Code | Rad |" in out
+    assert "| Kod | Rad |" in out
     assert "- **v1_s** - warning" in out
 
 
@@ -273,15 +273,17 @@ ENTRY = {
     "column": "Y0101_r0130_c0020",
     "described": "what it says today",
     "markdown_en": "| Code | Row |",
-    "markdown_sv": "| Code | Rad |",
+    "markdown_sv": "| Kod | Rad |",
     "checks_markdown": "- **v1_s** - warning",
 }
 
 
 def test_the_description_carries_both_tables_then_the_checks():
+    """No heading over either table: each says which language it is in its own header, and
+    a line reading Row above a column already headed Row says nothing twice."""
     text = table_report.description_of(ENTRY)
-    assert text.index("### Row") < text.index("### Rad") < text.index("### Checks")
-    assert "| Code | Row |" in text and "| Code | Rad |" in text
+    assert text.index("| Code | Row |") < text.index("| Kod | Rad |") < text.index("### Checks")
+    assert "### Row" not in text and "### Rad" not in text
 
 
 def test_a_column_with_no_checks_gets_no_empty_heading():

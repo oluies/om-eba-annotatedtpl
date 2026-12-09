@@ -216,6 +216,7 @@ WHERE  vv.VariableVID = ?
 # applied behind the caller's back.
 RULES_SQL = """
 SELECT   o.Code AS rule_code, os.Severity AS severity, ov.Expression AS expression,
+         ov.Description AS rule_description,
          mv.Code || ' ' || mv.VersionNumber AS module,
          -- OperationScope.IsActive is the EBA's deactivated-rules list, in the model:
          -- 2928 of 30791 scopes are off. A description that names a deactivated rule
@@ -244,7 +245,7 @@ WHERE    l."Table" = ? AND coalesce(l."Row", '') = ? AND coalesce(l."Column", ''
                AND (mv.EndReleaseID IS NULL OR mv.EndReleaseID > asked.ReleaseID)
          )
      )
-GROUP BY rule_code, severity, expression, module, active
+GROUP BY rule_code, severity, expression, rule_description, module, active
 ORDER BY rule_code, module
 """
 
@@ -257,14 +258,26 @@ def fold_rules(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     `active` is false for a rule the EBA has deactivated - published and not run.
     """
     folded: dict[tuple[str, str, str, bool], list[str]] = {}
+    said: dict[tuple[str, str, str, bool], str] = {}
     for row in rows:
         key = (row["rule_code"], row["severity"], row["expression"], bool(row["active"]))
         folded.setdefault(key, []).append(row["module"])
+        # The DPM's own sentence for the rule, where it has one: 15724 of 18717 operation
+        # versions carry it. It is the same for every module version that shares an
+        # expression, so the last one wins and they all agree.
+        said[key] = (row.get("rule_description") or "").strip()
     return [
         # `active` is part of the key, not a property of the code: the EBA deactivates a
         # rule for one module version and leaves it running in another, so folding them
         # together would hide which is which.
-        {"rule_code": code, "severity": severity, "expression": expression, "active": active, "modules": modules}
+        {
+            "rule_code": code,
+            "severity": severity,
+            "expression": expression,
+            "description": said[(code, severity, expression, active)],
+            "active": active,
+            "modules": modules,
+        }
         for (code, severity, expression, active), modules in folded.items()
     ]
 
@@ -768,6 +781,19 @@ def swedish_notes(table_code: str) -> dict[str, str]:
         }
 
 
+def readable(description: str) -> str:
+    """The DPM's sentence for a rule, safe to put in a description.
+
+    The plus sign is spelled out. OpenMetadata's viewer renders a literal `+` as `&#43;`,
+    which is why the pack's build guard refuses one anywhere, and a hierarchy rule's
+    sentence is full of them: `[A] must be equal to +[B] +[C]`. The word is what the sign
+    says, so saying it loses nothing a reader needed.
+
+    Empty for the ~16% of operation versions the model gives no description.
+    """
+    return re.sub(r"\s*\+\s*", " plus ", description.strip())
+
+
 def rules_markdown(rules: Sequence[Mapping[str, Any]]) -> str:
     """The validation rules as a bullet list: one rule, its severity, where it applies.
 
@@ -795,13 +821,27 @@ def rules_markdown(rules: Sequence[Mapping[str, Any]]) -> str:
     """
     if not rules:
         return ""
-    bullets = []
+    # Merged for reading, not in the data. `fold_rules` keys on the expression, because two
+    # module versions of a code can be two different checks - and `validation_rules` keeps
+    # them apart. But where the code, the severity, the activity and the sentence all agree,
+    # three bullets saying the same thing three times is not three facts, and the expression
+    # that differs is the one thing a description never shows.
+    merged: dict[tuple[str, str, bool, str, str], list[str]] = {}
     for rule in rules:
-        modules = ", ".join(str(module) for module in rule.get("modules") or []) or "no module version"
-        state = "" if rule.get("active", True) else "deactivated by the EBA, "
+        said = readable(rule.get("description") or "")
         sheets = ", ".join(str(sheet) for sheet in rule.get("sheets") or [] if sheet)
+        key = (rule["rule_code"], rule["severity"], bool(rule.get("active", True)), said, sheets)
+        for module in rule.get("modules") or []:
+            if str(module) not in merged.setdefault(key, []):
+                merged[key].append(str(module))
+        merged.setdefault(key, [])
+
+    bullets = []
+    for (code, severity, active, said, sheets), modules in merged.items():
+        state = "" if active else "deactivated by the EBA, "
+        where = ", ".join(modules) or "no module version"
         reach = f", variants {sheets}" if sheets else ""
-        bullets.append(f"- **{rule['rule_code']}** - {state}{rule['severity']}, in {modules}{reach}")
+        bullets.append(f"- **{code}** - {state}{severity}, in {where}{reach}" + (f"<br>{said}" if said else ""))
     return "\n".join(bullets)
 
 
