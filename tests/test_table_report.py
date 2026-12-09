@@ -1,5 +1,7 @@
 """Walking a catalogue table against the model, and saying what would not resolve."""
 
+from typing import Any
+
 import httpx
 import pytest
 
@@ -131,7 +133,7 @@ def test_a_catalogue_that_will_not_answer_is_one_error_and_no_columns(monkeypatc
 
 # --- the CLI's own output -----------------------------------------------------------------
 
-SUMMARY = {
+SUMMARY: dict[str, Any] = {
     "table": "SQLSASTest.FIDW_BI.dbo.Y_01_01",
     "message": "1 columns built, 1 context columns skipped, 1 failed.",
     "columns": [
@@ -159,7 +161,8 @@ def test_the_summary_puts_the_failures_first():
 
 def test_the_summary_says_which_columns_already_say_something():
     assert "Y0101_r0130_c0020  empty" in table_report.render(SUMMARY)
-    said = dict(SUMMARY, columns=[dict(SUMMARY["columns"][0], described="text")])
+    entry = {**SUMMARY["columns"][0], "described": "text"}
+    said = {**SUMMARY, "columns": [entry]}
     assert "Y0101_r0130_c0020  described already" in table_report.render(said)
 
 
