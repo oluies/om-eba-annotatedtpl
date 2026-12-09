@@ -25,6 +25,7 @@ OM_HOST and OM_JWT_TOKEN come from the environment or a .env, as everywhere else
 
 import argparse
 import json
+import logging
 import re
 from collections.abc import Sequence
 from typing import Any
@@ -32,6 +33,10 @@ from typing import Any
 import describe_table
 import dpm_lookup
 import row_chain
+
+# The module's own logger, as ba_form_cell does it. Handlers are the caller's business:
+# `main` sets them up for the command line, and a tool call inherits whatever its host has.
+LOG = logging.getLogger(__name__)
 
 # What a level says in the Swedish table when the guidelines' annex does not number it -
 # every abstract heading row, and every template but A so far. The English stands in its
@@ -134,6 +139,15 @@ def report(table_fqn: str, dpm_release: str | None = None) -> dict[str, Any]:
     sheets = [sheet["code"] for sheet in layout["sheets"]] or [None]
     labels = {header["code"]: header["label"] for header in layout["columns"]}
     expected_prefix = name.replace("_", "")
+    LOG.info(
+        "resolving columns against the model",
+        extra={
+            "table": table_fqn,
+            "dpm_table": layout["table"],
+            "catalogue_columns": len(catalogue.get("columns") or []),
+            "sheets": len(sheets),
+        },
+    )
 
     columns: list[dict[str, Any]] = []
     context_columns: list[str] = []
@@ -146,9 +160,14 @@ def report(table_fqn: str, dpm_release: str | None = None) -> dict[str, Any]:
             continue
         parts = describe_table.split_column_name(column_name)
         if parts is None:
+            LOG.warning("not a datapoint column", extra={"column": column_name})
             errors.append({"column": column_name, "error": "neither a datapoint column nor the open axis"})
             continue
         if parts["prefix"].upper() != expected_prefix.upper():
+            LOG.warning(
+                "column belongs to another template",
+                extra={"column": column_name, "prefix": parts["prefix"], "expected": expected_prefix},
+            )
             errors.append(
                 {"column": column_name, "error": f"prefix {parts['prefix']} is not this table's {expected_prefix}"}
             )
@@ -169,12 +188,17 @@ def report(table_fqn: str, dpm_release: str | None = None) -> dict[str, Any]:
                     for s in answer["row_chain"]
                 )
         if not steps:
+            LOG.warning(
+                "no cell in the model",
+                extra={"column": column_name, "row": parts["row"], "column_code": parts["col"]},
+            )
             errors.append(
                 {"column": column_name, "error": f"no cell in {layout['table']} for r{parts['row']} c{parts['col']}"}
             )
             continue
 
         checks = fold_rules(per_sheet)
+        LOG.debug("built", extra={"column": column_name, "levels": len(steps), "checks": len(checks)})
         label = labels.get(parts["col"])
         columns.append(
             {
@@ -189,6 +213,14 @@ def report(table_fqn: str, dpm_release: str | None = None) -> dict[str, Any]:
             }
         )
 
+    LOG.info(
+        "done",
+        extra={
+            "built": len(columns),
+            "context_columns": len(context_columns),
+            "failed": len(errors),
+        },
+    )
     return {
         "table": table_fqn,
         "dpm_table": layout["table"],
@@ -312,12 +344,19 @@ def render(answer: dict[str, Any], column: str | None = None) -> str:
 
 
 def main() -> None:
+    import logger
+
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("fqn", help="table FQN, e.g. SQLSASTest.FIDW_BI.dbo.Y_01_01")
     parser.add_argument("--column", help="print this one column's two tables and its checks, in full")
     parser.add_argument("--release", help="a DPM release code, if not the default one")
     parser.add_argument("--json", action="store_true", help="the whole answer as JSON, for anything downstream")
+    parser.add_argument("--log-level", default="INFO", help="DEBUG for a line per column, WARNING for failures only")
     args = parser.parse_args()
+
+    # Here rather than at import: handlers belong to whoever owns the process, and this
+    # module is also a tool call inside someone else's.
+    logger.setup_console_logging(args.log_level)
 
     answer = report(args.fqn, dpm_release=args.release)
     if args.json:

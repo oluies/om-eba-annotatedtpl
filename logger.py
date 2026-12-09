@@ -1,8 +1,18 @@
+"""Human-readable console logging: a timestamp, the logger, the level, then key=value.
+
+Generic on purpose. Whatever a caller puts in `extra` is appended as key=value, so an
+application that wants request or user fields attaches them there - through its own
+`logging.LoggerAdapter` or a filter - rather than this module reaching into one.
+
+`setup_console_logging` is a function and not an import side effect. A library module that
+reconfigured the root logger merely by being imported would do it to every caller,
+including the ones that are a tool call in someone else's process.
+"""
+
 import logging
 import shlex
+from collections.abc import Sequence
 from datetime import datetime
-
-from src.chainlit_utils import get_user_dict
 
 
 class HumanReadableFormatter(logging.Formatter):
@@ -50,9 +60,7 @@ class HumanReadableFormatter(logging.Formatter):
         }
 
         extra_fields = {
-            k: v
-            for k, v in record.__dict__.items()
-            if k not in standard_attrs and not k.startswith("otel")
+            k: v for k, v in record.__dict__.items() if k not in standard_attrs and not k.startswith("otel")
         }
 
         if record.exc_info:
@@ -60,16 +68,9 @@ class HumanReadableFormatter(logging.Formatter):
             if exc_type:
                 extra_fields.setdefault("exception_type", exc_type.__name__)
 
-        extra_fields.update(get_user_dict())
+        context = " ".join(f"{k}={self.format_value(v)}" for k, v in extra_fields.items())
 
-        context = " ".join(
-            f"{k}={self.format_value(v)}" for k, v in extra_fields.items()
-        )
-
-        message = (
-            f"[{timestamp_str}] {record.name}.{record.levelname}: "
-            f"{record.getMessage()}"
-        )
+        message = f"[{timestamp_str}] {record.name}.{record.levelname}: {record.getMessage()}"
 
         if context:
             message += f" {context}"
@@ -84,11 +85,14 @@ class HumanReadableFormatter(logging.Formatter):
         return message
 
 
-def setup_console_logging(level: str = "INFO") -> logging.Logger:
-    """Setup console logging with human-readable formatter.
+def setup_console_logging(level: str = "INFO", route: Sequence[str] = ()) -> logging.Logger:
+    """Setup console logging with the human-readable formatter.
 
     Args:
         level: Log level: DEBUG, INFO, WARNING, ERROR, or CRITICAL.
+        route: Names of third-party loggers to send through this formatter, e.g.
+            ("uvicorn", "uvicorn.access"). Empty by default, because which ones exist is
+            the application's business and not this module's.
     """
     root_logger = logging.getLogger()
 
@@ -106,16 +110,10 @@ def setup_console_logging(level: str = "INFO") -> logging.Logger:
     root_logger.setLevel(log_level)
     root_logger.addHandler(handler)
 
-    # Route common third-party loggers through the root formatter.
-    for logger_name in ["chainlit", "uvicorn", "uvicorn.access", "uvicorn.error"]:
+    # Hand the named third-party loggers to the root formatter.
+    for logger_name in route:
         logger = logging.getLogger(logger_name)
         logger.handlers.clear()
         logger.propagate = True
 
     return root_logger
-
-
-setup_console_logging()
-
-svc_logger = logging.getLogger(__name__)
-svc_logger.info("started up")
