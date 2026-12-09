@@ -209,3 +209,29 @@ def test_an_unknown_column_is_said_so_rather_than_raised(monkeypatch):
     answer = table_report.report_table_columns(TABLE, "Y0101_r9999_c0020")
     assert answer["found"] is False
     assert "Ask without a column" in answer["message"]
+
+
+def test_a_row_whose_swedish_is_broader_carries_the_note():
+    """fetch_gl_labels records such a row rather than shipping it as a translation. A
+    broader label that reads as a plain translation is what this path exists to avoid."""
+    steps = (Step("0010", "Credit transfers", False),)
+    done = table_report.swedish_steps(
+        steps, {"0010": "Betalningstransaktioner"}, {"0010": "annex 2 names this row more broadly"}
+    )
+    assert done[0].label == "Betalningstransaktioner *(annex 2 names this row more broadly)*"
+
+
+def test_a_note_without_a_swedish_label_is_not_shown_twice():
+    """The English fallback already says the level is untranslated; a note about a Swedish
+    label that is not there would say nothing."""
+    steps = (Step("0010", "Credit transfers", False),)
+    done = table_report.swedish_steps(steps, {}, {"0010": "a note"})
+    assert done[0].label == "Credit transfers *(not published in Swedish)*"
+
+
+@needs_dpm2
+def test_the_real_note_reaches_the_rendered_table(monkeypatch):
+    monkeypatch.setattr(describe_table, "client", fake_catalogue([{"name": "Y0101_r0130_c0020"}]))
+    built = table_report.report(TABLE)["columns"][0]
+    assert "the DPM names the instrument" in built["markdown_sv"]
+    assert "the DPM names the instrument" not in built["markdown_en"]

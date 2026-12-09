@@ -31,10 +31,14 @@ ROWS = "Y"  # the model's direction code for rows; X is columns and Z is sheets
 # description editor both render as the space it looks like.
 INDENT = "&nbsp;&nbsp;"
 
-# `Of which Initiated electronically` and `Of which broken down by reason` both occur, so
-# the prefix is matched without regard to case and the remainder is left exactly as the
-# layout spells it.
-OF_WHICH = re.compile(r"^of which\s+", re.IGNORECASE)
+# `Of which Initiated electronically`, `Of which broken down by reason` and, outside PAY,
+# `Of which: credit institutions` all occur, so the prefix is matched without regard to case
+# and with or without its colon. The remainder is left exactly as the layout spells it.
+#
+# The lookahead is what keeps `Of whichever` whole: without it a pattern loose enough to
+# take `Of which:` with no space would also take the first two words of that and leave
+# `ever`. This module serves every framework in the model, not only PAY.
+OF_WHICH = re.compile(r"^of which(?=[\s:])\s*:?\s*", re.IGNORECASE)
 
 # A label that ends in a colon is a heading introducing the list of rows beneath it -
 # `Of which fraudulent credit transfers by fraud types:`. In the Excel layout the colon

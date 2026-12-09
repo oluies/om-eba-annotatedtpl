@@ -743,6 +743,29 @@ def swedish_rows(table_code: str) -> dict[str, str]:
         }
 
 
+def swedish_notes(table_code: str) -> dict[str, str]:
+    """Where the annex's Swedish does not line up with the DPM's English, by row code.
+
+    `fetch_gl_labels.py` records such a row rather than shipping it silently as a
+    translation, and `gl_labels.csv` carries the note. Y_01.01 row 0010 is the one in the
+    file today: the annex names that row for payment transactions generally where the DPM
+    names the instrument, so the Swedish is broader than the English above it.
+
+    Dropping the note would make a broader label read as a plain translation, which is the
+    one thing the whole Swedish path exists to avoid. Same matching and same empty-on-
+    absence as `swedish_rows`.
+    """
+    if not GL_LABELS.exists():
+        return {}
+    wanted = re.sub(r"[^A-Za-z0-9]", "", table_code).upper()
+    with GL_LABELS.open(encoding="utf-8", newline="") as handle:
+        return {
+            row["row"]: row["note"].strip()
+            for row in csv.DictReader(handle)
+            if re.sub(r"[^A-Za-z0-9]", "", row["template"]).upper() == wanted and row.get("note", "").strip()
+        }
+
+
 def rules_markdown(rules: Sequence[Mapping[str, Any]]) -> str:
     """The validation rules as a bullet list: one rule, its severity, where it applies.
 

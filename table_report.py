@@ -41,21 +41,26 @@ import row_chain
 UNTRANSLATED = " *(not published in Swedish)*"
 
 
-def swedish_steps(steps: Sequence[row_chain.Step], sv: dict[str, str]) -> tuple[row_chain.Step, ...]:
+def swedish_steps(
+    steps: Sequence[row_chain.Step], sv: dict[str, str], notes: dict[str, str] | None = None
+) -> tuple[row_chain.Step, ...]:
     """The same chain with the published Swedish in place of each label.
 
-    A level the annex does not number keeps its English, marked. Pure.
+    A level the annex does not number keeps its English, marked. A level whose Swedish does
+    not line up with the English carries the note saying how, because a broader label that
+    reads as a plain translation is the one thing this path exists to avoid. Pure.
     """
-    return tuple(
-        row_chain.Step(
-            code=step.code,
-            # The marker goes after the label, which would leave a heading's trailing colon
-            # stranded in the middle of the cell where `table()` can no longer see it.
-            label=sv.get(step.code, "").strip() or row_chain.TRAILING_COLON.sub("", step.label) + UNTRANSLATED,
-            abstract=step.abstract,
-        )
-        for step in steps
-    )
+    carried = []
+    for step in steps:
+        swedish = sv.get(step.code, "").strip()
+        # The marker goes after the label, which would leave a heading's trailing colon
+        # stranded in the middle of the cell where `table()` can no longer see it.
+        label = swedish or row_chain.TRAILING_COLON.sub("", step.label) + UNTRANSLATED
+        note = (notes or {}).get(step.code, "").strip()
+        if swedish and note:
+            label += f" *({note})*"
+        carried.append(row_chain.Step(code=step.code, label=label, abstract=step.abstract))
+    return tuple(carried)
 
 
 def fold_rules(per_sheet: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
@@ -125,6 +130,7 @@ def report(table_fqn: str, dpm_release: str | None = None) -> dict[str, Any]:
         }
 
     sv = dpm_lookup.swedish_rows(layout["table"])
+    notes = dpm_lookup.swedish_notes(layout["table"])
     sheets = [sheet["code"] for sheet in layout["sheets"]] or [None]
     labels = {header["code"]: header["label"] for header in layout["columns"]}
     expected_prefix = name.replace("_", "")
@@ -177,7 +183,7 @@ def report(table_fqn: str, dpm_release: str | None = None) -> dict[str, Any]:
                 "column_code": parts["col"],
                 "described": column.get("description", ""),
                 "markdown_en": row_chain.table(steps, label),
-                "markdown_sv": row_chain.table(swedish_steps(steps, sv), label),
+                "markdown_sv": row_chain.table(swedish_steps(steps, sv, notes), label),
                 "checks": checks,
                 "checks_markdown": dpm_lookup.rules_markdown(checks),
             }

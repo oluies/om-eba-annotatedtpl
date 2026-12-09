@@ -1599,3 +1599,11 @@ def test_a_rule_without_sheets_says_nothing_about_variants():
     """lookup_dpm_cell answers for one sheet, so for its rules there is nothing to say."""
     rules = [{"rule_code": "v1_m", "severity": "error", "active": True, "modules": ["PSD_FRP 1.2.0"]}]
     assert "variants" not in dpm_lookup.rules_markdown(rules)
+
+
+def test_the_annex_notes_come_back_by_row_code():
+    """Only rows where the annex and the DPM do not line up carry one."""
+    notes = dpm_lookup.swedish_notes("Y_01.01")
+    assert "the DPM names the instrument" in notes["0010"]
+    assert "0040" not in notes
+    assert dpm_lookup.swedish_notes("Y_08.01") == {}

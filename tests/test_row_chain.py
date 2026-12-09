@@ -252,6 +252,31 @@ def test_nothing_is_stripped_from_the_swedish():
     assert "Varav" not in rendered
 
 
+def test_the_prefix_comes_off_in_both_spellings():
+    """`lookup_dpm_cell` serves every framework, and outside PAY the DPM writes the prefix
+    with a colon: C_01.00 r0045 and F_04.01 both do."""
+    tree = [
+        {"direction": "Y", "code": "0040", "label": "Capital", "parent_code": None, "is_abstract": False},
+        {
+            "direction": "Y",
+            "code": "0045",
+            "label": "Of which: Capital instruments subscribed by public authorities",
+            "parent_code": "0040",
+            "is_abstract": False,
+        },
+    ]
+    rendered = table(ancestry(tree, "0045"))
+    assert "Capital instruments subscribed by public authorities |" in rendered
+    assert "Of which" not in rendered
+
+
+def test_a_word_that_merely_starts_with_of_which_is_left_whole():
+    """A pattern loose enough to take `Of which:` with no space would otherwise take the
+    first two words of `Of whichever` and leave `ever`."""
+    tree = [{"direction": "Y", "code": "0010", "label": "Of whichever", "parent_code": None, "is_abstract": False}]
+    assert "Of whichever |" in table(ancestry(tree, "0010"))
+
+
 def test_the_breadcrumb_is_left_alone_by_the_table():
     """The line that matches the framework's wording must keep matching it: the table strips
     a prefix and indents with an entity, and a search against the EBA's text needs neither."""
