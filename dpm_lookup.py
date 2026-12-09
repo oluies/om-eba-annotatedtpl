@@ -681,8 +681,18 @@ def lookup_dpm_cell(
         return {"found": False, "table": table, "message": BUILD_IT}
     try:
         with _session(con) as con:
+            # Resolved together and remembered before the cell is looked for, so a miss
+            # costs the same as a hit. Writing the memo only after a hit meant a walk whose
+            # cells miss - a column absent on some sheets - paid the headers query every
+            # time, which is the one this exists to stop paying.
             remembered = memo.get((table, dpm_release)) if memo is not None else None
-            version = remembered[0] if remembered else _table_version(con, table, dpm_release=dpm_release)
+            if remembered:
+                version, headers = remembered
+            else:
+                version = _table_version(con, table, dpm_release=dpm_release)
+                headers = _rows(con, HEADERS_SQL, version["TableVID"])
+                if memo is not None:
+                    memo[(table, dpm_release)] = (version, headers)
             # An open sheet axis is not a sheet anybody names, and the model writes it two
             # ways: the cell is `s*`, the rule's location has no sheet at all. So one
             # `sheet or ""` cannot serve both queries. C_72.00.w, which is reported per
@@ -692,7 +702,7 @@ def lookup_dpm_cell(
             code = cell_code(version["Code"], row, column, OPEN_AXIS if open_sheet else sheet or "")
             cells = _rows(con, CELL_SQL, version["TableVID"], code)
             if not cells:
-                codes = [h["code"] for h in _rows(con, HEADERS_SQL, version["TableVID"]) if h["direction"] == "Z"]
+                codes = [h["code"] for h in headers if h["direction"] == "Z"]
                 raise DpmError(
                     f"No cell {code} in {version['Code']}."
                     + (f" This template has a sheet axis: {', '.join(codes)}." if codes and not sheet else "")
@@ -701,9 +711,6 @@ def lookup_dpm_cell(
             # The headers of the whole table version, which is what the row's path down to
             # itself is built from - one more query per cell rather than climbing the model
             # one parent at a time.
-            headers = remembered[1] if remembered else _rows(con, HEADERS_SQL, version["TableVID"])
-            if memo is not None and not remembered:
-                memo[(table, dpm_release)] = (version, headers)
             dimensions = _rows(con, CELL_DIMENSIONS_SQL, cell["VariableVID"])
             types = _rows(con, DATATYPE_SQL, cell["VariableVID"])
             rules = fold_rules(

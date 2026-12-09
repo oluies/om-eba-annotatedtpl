@@ -1654,14 +1654,46 @@ def test_a_borrowed_connection_and_a_memo_give_the_same_answer():
 
 @needs_dpm2
 def test_a_memo_is_per_table_and_release():
-    """Two templates in one walk must not read each other's headers."""
-    store = dpm_lookup.open_store()
+    """Two templates in one walk must not read each other's headers, and the answers have
+    to equal what an unmemoised lookup gives - the table code alone would still pass if the
+    headers came from the wrong template."""
+    plain_one = dpm_lookup.lookup_dpm_cell("Y_01.01", "0190", "0020", sheet="0020")
+    plain_two = dpm_lookup.lookup_dpm_cell("Y_01.02", "0010", "0010")
     memo: dict = {}
-    try:
+    with dpm_lookup.open_store() as store:
         one = dpm_lookup.lookup_dpm_cell("Y_01.01", "0190", "0020", sheet="0020", con=store, memo=memo)
         two = dpm_lookup.lookup_dpm_cell("Y_01.02", "0010", "0010", con=store, memo=memo)
-    finally:
-        store.close()
-    assert one["table"] == "Y_01.01"
-    assert two["table"] == "Y_01.02"
+    assert one == plain_one
+    assert two == plain_two
     assert len(memo) == 2
+
+
+@needs_dpm2
+def test_the_release_half_of_the_memo_key_is_load_bearing():
+    """One template under two releases through one memo. Keyed on the table alone, the
+    second would be handed the first release's version and headers."""
+    older, newest = "4.0", "4.2"
+    plain_older = dpm_lookup.lookup_dpm_cell("Y_01.01", "0190", "0020", sheet="0020", dpm_release=older)
+    plain_newest = dpm_lookup.lookup_dpm_cell("Y_01.01", "0190", "0020", sheet="0020", dpm_release=newest)
+    memo: dict = {}
+    with dpm_lookup.open_store() as store:
+        got_older = dpm_lookup.lookup_dpm_cell(
+            "Y_01.01", "0190", "0020", sheet="0020", dpm_release=older, con=store, memo=memo
+        )
+        got_newest = dpm_lookup.lookup_dpm_cell(
+            "Y_01.01", "0190", "0020", sheet="0020", dpm_release=newest, con=store, memo=memo
+        )
+    assert got_older == plain_older
+    assert got_newest == plain_newest
+    assert ("Y_01.01", older) in memo and ("Y_01.01", newest) in memo
+
+
+@needs_dpm2
+def test_a_miss_fills_the_memo_too():
+    """Writing it only after a hit meant a walk whose cells miss paid the headers query
+    every time - the one the memo exists to stop paying."""
+    memo: dict = {}
+    with dpm_lookup.open_store() as store:
+        gone = dpm_lookup.lookup_dpm_cell("Y_01.01", "9999", "0020", sheet="0020", con=store, memo=memo)
+    assert gone["found"] is False
+    assert ("Y_01.01", None) in memo
