@@ -177,3 +177,35 @@ def test_an_unknown_column_says_which_ones_there_are():
     out = table_report.render(SUMMARY, column="Y0101_r9999_c0020")
     assert "is not among the columns built" in out
     assert "Y0101_r0130_c0020" in out
+
+
+# --- the tool behind the definition -------------------------------------------------------
+
+
+@needs_dpm2
+def test_the_summary_leaves_the_markdown_out(monkeypatch):
+    """A PAY .01 table has 66 columns and two tables each. That is hundreds of lines for an
+    answer whose question was which of these need doing."""
+    monkeypatch.setattr(describe_table, "client", fake_catalogue([{"name": "Y0101_r0130_c0020"}]))
+    answer = table_report.report_table_columns(TABLE)
+    assert answer["columns"] == [{"column": "Y0101_r0130_c0020", "described": False}]
+    assert "markdown_en" not in answer["columns"][0]
+    assert "Ask again with a column name" in answer["message"]
+
+
+@needs_dpm2
+def test_one_column_comes_back_whole(monkeypatch):
+    monkeypatch.setattr(describe_table, "client", fake_catalogue([{"name": "Y0101_r0130_c0020"}]))
+    answer = table_report.report_table_columns(TABLE, "Y0101_r0130_c0020")
+    assert answer["found"] is True
+    assert answer["markdown_en"] and answer["markdown_sv"]
+    assert "checks" in answer
+
+
+@needs_dpm2
+def test_an_unknown_column_is_said_so_rather_than_raised(monkeypatch):
+    """A tool reports its failures; it does not raise them."""
+    monkeypatch.setattr(describe_table, "client", fake_catalogue([{"name": "Y0101_r0130_c0020"}]))
+    answer = table_report.report_table_columns(TABLE, "Y0101_r9999_c0020")
+    assert answer["found"] is False
+    assert "Ask without a column" in answer["message"]
