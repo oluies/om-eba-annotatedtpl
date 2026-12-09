@@ -127,3 +127,50 @@ def test_a_catalogue_that_will_not_answer_is_one_error_and_no_columns(monkeypatc
     answer = table_report.report(TABLE)
     assert answer["columns"] == []
     assert len(answer["errors"]) == 1
+
+
+# --- the CLI's own output -----------------------------------------------------------------
+
+SUMMARY = {
+    "table": "SQLSASTest.FIDW_BI.dbo.Y_01_01",
+    "message": "1 columns built, 1 context columns skipped, 1 failed.",
+    "columns": [
+        {
+            "column": "Y0101_r0130_c0020",
+            "described": "",
+            "markdown_en": "| Code | Row |",
+            "markdown_sv": "| Code | Rad |",
+            "checks_markdown": "- **v1_s** - warning",
+        }
+    ],
+    "context_columns": ["Open_Axis_1"],
+    "errors": [{"column": "Submitted_At", "error": "neither a datapoint column nor the open axis"}],
+}
+
+
+def test_the_summary_puts_the_failures_first():
+    """That is what a reader is deciding on."""
+    lines = table_report.render(SUMMARY).splitlines()
+    assert lines[0].startswith("1 columns built")
+    assert "Errors" in lines
+    assert lines[lines.index("Errors") + 1] == "  x Submitted_At: neither a datapoint column nor the open axis"
+    assert lines.index("Errors") < lines.index("Columns")
+
+
+def test_the_summary_says_which_columns_already_say_something():
+    assert "Y0101_r0130_c0020  empty" in table_report.render(SUMMARY)
+    said = dict(SUMMARY, columns=[dict(SUMMARY["columns"][0], described="text")])
+    assert "Y0101_r0130_c0020  described already" in table_report.render(said)
+
+
+def test_one_column_prints_both_tables_and_its_checks():
+    out = table_report.render(SUMMARY, column="Y0101_r0130_c0020")
+    assert "| Code | Row |" in out
+    assert "| Code | Rad |" in out
+    assert "- **v1_s** - warning" in out
+
+
+def test_an_unknown_column_says_which_ones_there_are():
+    out = table_report.render(SUMMARY, column="Y0101_r9999_c0020")
+    assert "is not among the columns built" in out
+    assert "Y0101_r0130_c0020" in out
