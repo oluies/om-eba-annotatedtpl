@@ -118,4 +118,4 @@ def setup_console_logging(level: str = "INFO") -> logging.Logger:
 setup_console_logging()
 
 svc_logger = logging.getLogger(__name__)
-svc_logger.info("Ugglan just started up")
+svc_logger.info("started up")
